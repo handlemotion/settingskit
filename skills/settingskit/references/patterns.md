@@ -1,0 +1,251 @@
+# SettingsKit Implementation Patterns
+
+## Pattern 1: Tabbed Settings Page (Component API)
+
+```tsx
+import { useState } from 'react';
+import '@handlemotion/settingskit/styles.css';
+import {
+  ActionRow,
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  LinkRow,
+  ProfileRow,
+  SectionAction,
+  SelectRow,
+  SettingsDialog,
+  SettingsIsland,
+  SettingsPage,
+  SettingsToaster,
+  TextInput,
+  ThemeRow,
+  ToggleRow,
+  ValueRow,
+  notify,
+  useTheme,
+} from '@handlemotion/settingskit';
+
+export function AppSettings() {
+  const [theme, setTheme] = useTheme();
+  const [name, setName] = useState('Alex Rivera');
+  const [draftName, setDraftName] = useState(name);
+  const [nameDialogOpen, setNameDialogOpen] = useState(false);
+  const [model, setModel] = useState('pro');
+  const [digests, setDigests] = useState(true);
+  const [signOutOpen, setSignOutOpen] = useState(false);
+
+  return (
+    <>
+      <SettingsPage
+        defaultTab="general"
+        tabs={[
+          { id: 'general', label: 'General' },
+          { id: 'connections', label: 'Connections' },
+        ]}
+      >
+        {(tab) =>
+          tab === 'general' ? (
+            <>
+              <SettingsIsland>
+                <ProfileRow
+                  name={name}
+                  subtitle="alex@example.com"
+                  actionLabel="Sign out"
+                  actionVariant="danger"
+                  onAction={() => setSignOutOpen(true)}
+                />
+              </SettingsIsland>
+
+              <SettingsIsland title="Preferences">
+                <SelectRow
+                  label="Model"
+                  value={model}
+                  options={[
+                    { value: 'fast', label: 'Fast' },
+                    { value: 'pro', label: 'Pro' },
+                  ]}
+                  onChange={setModel}
+                />
+                <ToggleRow
+                  label="Daily summary"
+                  description="Send a morning recap of completed tasks"
+                  checked={digests}
+                  onChange={setDigests}
+                />
+              </SettingsIsland>
+
+              <SettingsIsland title="Account">
+                <ValueRow
+                  label="Name"
+                  value={name}
+                  onEdit={() => {
+                    setDraftName(name);
+                    setNameDialogOpen(true);
+                  }}
+                />
+                <ThemeRow value={theme} onChange={setTheme} />
+                <LinkRow
+                  label="Documentation"
+                  href="https://example.com/docs"
+                  external
+                />
+              </SettingsIsland>
+            </>
+          ) : (
+            <SettingsIsland
+              title="Integrations"
+              action={<SectionAction onClick={() => notify.success('Add flow opened')}>+ Add</SectionAction>}
+              empty={<EmptyState title="No integrations connected" />}
+            >
+              <ActionRow
+                label="GitHub"
+                faviconUrl="https://github.com"
+                status="connected"
+                description="Connected · 4 repositories"
+                actionLabel="Disconnect"
+                actionVariant="danger"
+                onAction={() => notify.success('GitHub disconnected')}
+              />
+            </SettingsIsland>
+          )
+        }
+      </SettingsPage>
+
+      <SettingsDialog
+        open={nameDialogOpen}
+        onOpenChange={setNameDialogOpen}
+        title="Edit name"
+        description="Shown across your workspace and shared links."
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setName(draftName.trim() || name);
+            setNameDialogOpen(false);
+            notify.success('Name updated');
+          }}
+        >
+          <TextInput
+            value={draftName}
+            onChange={(e) => setDraftName(e.target.value)}
+            placeholder="Your name"
+            autoFocus
+          />
+          <div className="sk-dialog-actions">
+            <Button onClick={() => setNameDialogOpen(false)}>Cancel</Button>
+            <Button type="submit" variant="primary">Save</Button>
+          </div>
+        </form>
+      </SettingsDialog>
+
+      <ConfirmDialog
+        open={signOutOpen}
+        onOpenChange={setSignOutOpen}
+        title="Sign out?"
+        description="You will need to sign in again on this browser."
+        confirmLabel="Sign out"
+        variant="danger"
+        onConfirm={() => {
+          setSignOutOpen(false);
+          notify.success('Signed out');
+        }}
+      />
+
+      <SettingsToaster />
+    </>
+  );
+}
+```
+
+## Pattern 2: Declarative Schema / JSON API (`<SettingsRenderer />`)
+
+Use when generating settings directly from JSON or config:
+
+```tsx
+import { useState } from 'react';
+import {
+  SettingsRenderer,
+  notify,
+  useTheme,
+  type SettingsSchema,
+  type SettingsValueMap,
+} from '@handlemotion/settingskit';
+
+const schema: SettingsSchema = {
+  islands: [
+    {
+      id: 'notifications',
+      title: 'Notifications',
+      rows: [
+        {
+          kind: 'toggle',
+          id: 'push',
+          label: 'Push notifications',
+          description: 'Alert when background runs finish',
+        },
+        {
+          kind: 'select',
+          id: 'digest',
+          label: 'Email digest',
+          options: [
+            { value: 'off', label: 'Off' },
+            { value: 'daily', label: 'Daily' },
+            { value: 'weekly', label: 'Weekly' },
+          ],
+        },
+        { kind: 'theme', id: 'theme' },
+      ],
+    },
+  ],
+};
+
+export function SchemaSettings() {
+  const [theme, setTheme] = useTheme();
+  const [values, setValues] = useState<SettingsValueMap>({
+    push: true,
+    digest: 'daily',
+    theme,
+  });
+
+  return (
+    <SettingsRenderer
+      schema={schema}
+      values={{ ...values, theme }}
+      onChange={(id, next) => {
+        if (id === 'theme' && (next === 'system' || next === 'dark' || next === 'light')) {
+          setTheme(next);
+          return;
+        }
+        setValues((prev) => ({ ...prev, [id]: next }));
+      }}
+      onAction={(actionId) => notify.success(`Triggered ${actionId}`)}
+    />
+  );
+}
+```
+
+## Pattern 3: Collection Island with RowMenu (3+ Actions)
+
+```tsx
+<SettingsIsland
+  title="Devices"
+  action={<SectionAction onClick={openAddDevice}>+ Add device</SectionAction>}
+>
+  {devices.map((device) => (
+    <ActionRow
+      key={device.id}
+      label={device.name}
+      description={`${device.platform} · ${device.lastSeen}`}
+      status={device.online ? 'online' : 'idle'}
+      statusLabel={device.online ? 'Online' : 'Offline'}
+      menuItems={[
+        { label: 'Edit', onSelect: () => editDevice(device) },
+        { label: 'Copy device ID', onSelect: () => copyId(device.id) },
+        { type: 'separator' },
+        { label: 'Remove device', tone: 'danger', onSelect: () => removeDevice(device) },
+      ]}
+    />
+  ))}
+</SettingsIsland>
+```
