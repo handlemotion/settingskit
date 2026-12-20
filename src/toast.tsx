@@ -1,17 +1,15 @@
+import type { CSSProperties } from 'react';
 import { Toaster, toast, type ToasterProps } from 'sonner';
 import { AlertTriangleIcon, CircleCheckIcon } from './icons.js';
+import {
+  useSettingsKit,
+  type SettingsKitToastAdapter,
+  type ToastOptions,
+} from './provider.js';
+
+export type { SettingsKitToastAdapter, ToastOptions };
 
 type ToastTone = 'success' | 'error';
-
-export interface ToastOptions {
-  description?: string;
-  action?: {
-    label: string;
-    onClick?: () => void;
-  };
-  id?: string | number;
-  duration?: number;
-}
 
 function SettingsToast({
   toastId,
@@ -61,20 +59,33 @@ function SettingsToast({
 }
 
 export function SettingsToaster(props: ToasterProps) {
+  const { hasCustomToast } = useSettingsKit();
+  if (hasCustomToast) {
+    return null;
+  }
+
+  const { toastOptions, style, ...rest } = props;
   return (
     <Toaster
       position="bottom-center"
       gap={8}
+      offset={24}
       toastOptions={{
-        unstyled: true,
-        style: { width: 'min(360px, calc(100vw - 32px))' },
+        ...toastOptions,
+        style: { width: '100%', ...toastOptions?.style },
       }}
-      {...props}
+      style={
+        {
+          '--width': 'min(420px, calc(100vw - 32px))',
+          ...style,
+        } as CSSProperties
+      }
+      {...rest}
     />
   );
 }
 
-export const notify = {
+export const notify: SettingsKitToastAdapter = {
   success(title: string, options: ToastOptions = {}) {
     return toast.custom(
       (id) => (
@@ -103,4 +114,16 @@ export const notify = {
       { id: options.id, duration: options.duration ?? 5000 },
     );
   },
+  dismiss(id?: string | number) {
+    toast.dismiss(id);
+  },
 };
+
+/**
+ * Returns the host app's wired toast adapter from `<SettingsKitProvider toast={...}>`,
+ * falling back to SettingsKit's built-in `notify` when none is wired.
+ */
+export function useSettingsNotify(): SettingsKitToastAdapter {
+  const { toast: customToast } = useSettingsKit();
+  return customToast ?? notify;
+}

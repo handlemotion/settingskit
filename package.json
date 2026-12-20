@@ -1,7 +1,7 @@
 {
   "name": "@handlemotion/settingskit",
   "version": "0.1.0",
-  "description": "Opinionated, Eevee-styled React settings UI library and agent skills for building island-and-row settings pages.",
+  "description": "Opinionated React settings UI library and agent skill for building island-and-row settings pages.",
   "type": "module",
   "license": "MIT",
   "repository": {

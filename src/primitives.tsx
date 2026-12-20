@@ -17,21 +17,28 @@ import {
   SunIcon,
   SystemIcon,
 } from './icons.js';
+import { useSettingsKit } from './provider.js';
 import type { ThemeMode } from './theme.js';
 
 export type ButtonVariant = 'default' | 'primary' | 'danger';
 
-export function Button({
-  variant = 'default',
-  className = '',
-  type = 'button',
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+}
+
+export function Button(props: ButtonProps) {
+  const { components } = useSettingsKit();
+  if (components.Button) {
+    const CustomButton = components.Button;
+    return <CustomButton {...props} />;
+  }
+
+  const { variant = 'default', className = '', type = 'button', ...rest } = props;
   return (
     <button
       type={type}
       className={`sk-btn sk-btn--${variant} ${className}`.trim()}
-      {...props}
+      {...rest}
     />
   );
 }
@@ -178,24 +185,34 @@ export function StatusDot({
   );
 }
 
-export function TextInput({
-  className = '',
-  ...props
-}: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={`sk-input ${className}`.trim()} {...props} />;
+export type TextInputProps = InputHTMLAttributes<HTMLInputElement>;
+
+export function TextInput(props: TextInputProps) {
+  const { components } = useSettingsKit();
+  if (components.Input) {
+    const CustomInput = components.Input;
+    return <CustomInput {...props} />;
+  }
+
+  const { className = '', ...rest } = props;
+  return <input className={`sk-input ${className}`.trim()} {...rest} />;
 }
 
-export function ToggleSwitch({
-  checked,
-  onChange,
-  ariaLabel,
-  disabled = false,
-}: {
+export interface ToggleSwitchProps {
   checked: boolean;
   onChange: (next: boolean) => void;
   ariaLabel: string;
   disabled?: boolean;
-}) {
+}
+
+export function ToggleSwitch(props: ToggleSwitchProps) {
+  const { components } = useSettingsKit();
+  if (components.Switch) {
+    const CustomSwitch = components.Switch;
+    return <CustomSwitch {...props} />;
+  }
+
+  const { checked, onChange, ariaLabel, disabled = false } = props;
   return (
     <button
       type="button"
@@ -217,19 +234,21 @@ export interface SelectOption<T extends string = string> {
   icon?: ReactNode;
 }
 
-export function InlineSelect<T extends string>({
-  value,
-  options,
-  onChange,
-  ariaLabel,
-  disabled = false,
-}: {
+export interface InlineSelectProps<T extends string = string> {
   value: T;
   options: Array<SelectOption<T>>;
   onChange: (next: T) => void;
   ariaLabel: string;
   disabled?: boolean;
-}) {
+}
+
+export function InlineSelect<T extends string>(props: InlineSelectProps<T>) {
+  const { components } = useSettingsKit();
+  if (components.Select) {
+    return <>{components.Select(props)}</>;
+  }
+
+  const { value, options, onChange, ariaLabel, disabled = false } = props;
   const current = options.find((opt) => opt.value === value) ?? options[0];
 
   return (
@@ -298,19 +317,22 @@ export function ThemeSelect({
   );
 }
 
-export function SettingsDialog({
-  open,
-  onOpenChange,
-  title,
-  description,
-  children,
-}: {
+export interface SettingsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
   children: ReactNode;
-}) {
+}
+
+export function SettingsDialog(props: SettingsDialogProps) {
+  const { components } = useSettingsKit();
+  if (components.Dialog) {
+    const CustomDialog = components.Dialog;
+    return <CustomDialog {...props} />;
+  }
+
+  const { open, onOpenChange, title, description, children } = props;
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -331,17 +353,7 @@ export function SettingsDialog({
   );
 }
 
-export function ConfirmDialog({
-  open,
-  onOpenChange,
-  title,
-  description,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
-  variant = 'danger',
-  busy = false,
-  onConfirm,
-}: {
+export interface ConfirmDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
@@ -351,7 +363,27 @@ export function ConfirmDialog({
   variant?: ButtonVariant;
   busy?: boolean;
   onConfirm: () => void | Promise<void>;
-}) {
+}
+
+export function ConfirmDialog(props: ConfirmDialogProps) {
+  const { components } = useSettingsKit();
+  if (components.ConfirmDialog) {
+    const CustomConfirmDialog = components.ConfirmDialog;
+    return <CustomConfirmDialog {...props} />;
+  }
+
+  const {
+    open,
+    onOpenChange,
+    title,
+    description,
+    confirmLabel = 'Confirm',
+    cancelLabel = 'Cancel',
+    variant = 'danger',
+    busy = false,
+    onConfirm,
+  } = props;
+
   return (
     <SettingsDialog
       open={open}
@@ -380,6 +412,7 @@ export type RowMenuItem =
       type?: 'item';
       id?: string;
       label: string;
+      /** Outlined/line icon (14px) shown before the label. Every 3-dot overflow menu item should include one. */
       icon?: ReactNode;
       tone?: 'default' | 'danger';
       disabled?: boolean;
@@ -390,41 +423,50 @@ export type RowMenuItem =
       id?: string;
     };
 
-export function RowMenu({
-  ariaLabel,
-  items,
-}: {
+export interface RowMenuProps {
   ariaLabel: string;
   items: RowMenuItem[];
-}) {
+  disabled?: boolean;
+}
+
+export function RowMenu(props: RowMenuProps) {
+  const { components } = useSettingsKit();
+  if (components.Menu) {
+    const CustomMenu = components.Menu;
+    return <CustomMenu {...props} />;
+  }
+
+  const { ariaLabel, items, disabled = false } = props;
   return (
     <Menu.Root>
-      <Menu.Trigger aria-label={ariaLabel} className="sk-menu-trigger">
+      <Menu.Trigger aria-label={ariaLabel} disabled={disabled} className="sk-menu-trigger">
         <EllipsisIcon />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner sideOffset={6} align="end" className="sk-positioner">
           <Menu.Popup className="sk-popup sk-popup--menu">
-            {items.map((item, idx) => {
-              if (item.type === 'separator') {
-                return <div key={item.id ?? `sep-${idx}`} className="sk-popup-separator" />;
-              }
-              return (
-                <Menu.Item
-                  key={item.id ?? item.label}
-                  disabled={item.disabled}
-                  onClick={item.onSelect}
-                  className={`sk-popup-item ${
-                    item.tone === 'danger' ? 'sk-popup-item--danger' : ''
-                  }`.trim()}
-                >
-                  <span className="sk-popup-item-lead">
-                    {item.icon ? <span className="sk-popup-item-icon">{item.icon}</span> : null}
-                    <span>{item.label}</span>
-                  </span>
-                </Menu.Item>
-              );
-            })}
+            <div className="sk-popup-list">
+              {items.map((item, idx) => {
+                if (item.type === 'separator') {
+                  return <div key={item.id ?? `sep-${idx}`} className="sk-popup-separator" />;
+                }
+                return (
+                  <Menu.Item
+                    key={item.id ?? item.label}
+                    disabled={item.disabled}
+                    onClick={item.onSelect}
+                    className={`sk-popup-item ${
+                      item.tone === 'danger' ? 'sk-popup-item--danger' : ''
+                    }`.trim()}
+                  >
+                    <span className="sk-popup-item-lead">
+                      {item.icon ? <span className="sk-popup-item-icon">{item.icon}</span> : null}
+                      <span>{item.label}</span>
+                    </span>
+                  </Menu.Item>
+                );
+              })}
+            </div>
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

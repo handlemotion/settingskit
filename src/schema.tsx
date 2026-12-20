@@ -1,6 +1,11 @@
 import type { ReactNode } from 'react';
 import { EmptyState, SettingsIsland, SettingsPage, type SettingsTabItem } from './layout.js';
-import { SectionAction, type ButtonVariant, type StatusTone } from './primitives.js';
+import {
+  SectionAction,
+  type ButtonVariant,
+  type RowMenuItem,
+  type StatusTone,
+} from './primitives.js';
 import {
   ActionRow,
   InputRow,
@@ -20,6 +25,21 @@ export interface SchemaOption {
   label: string;
   icon?: string;
 }
+
+export type SchemaMenuItem =
+  | {
+      type?: 'item';
+      id?: string;
+      label: string;
+      icon?: string;
+      tone?: 'default' | 'danger';
+      disabled?: boolean;
+      actionId?: string;
+    }
+  | {
+      type: 'separator';
+      id?: string;
+    };
 
 export type SettingsRowSchema =
   | {
@@ -76,6 +96,7 @@ export type SettingsRowSchema =
       actionLabel?: string;
       actionVariant?: ButtonVariant;
       actionId?: string;
+      menuItems?: SchemaMenuItem[];
       disabled?: boolean;
     }
   | {
@@ -238,7 +259,21 @@ export function SettingsRenderer({
           />
         );
       }
-      case 'action':
+      case 'action': {
+        const menuItems: RowMenuItem[] | undefined = row.menuItems?.map((item) => {
+          if (item.type === 'separator') {
+            return item;
+          }
+          return {
+            type: 'item',
+            id: item.id,
+            label: item.label,
+            icon: resolveIcon(item.icon),
+            tone: item.tone,
+            disabled: item.disabled,
+            onSelect: () => onAction?.(item.actionId ?? item.id ?? item.label, row.id),
+          };
+        });
         return (
           <ActionRow
             key={row.id}
@@ -251,11 +286,13 @@ export function SettingsRenderer({
             actionLabel={row.actionLabel}
             actionVariant={row.actionVariant}
             actionDisabled={row.disabled}
+            menuItems={menuItems}
             onAction={
               onAction ? () => onAction(row.actionId ?? row.id, row.id) : undefined
             }
           />
         );
+      }
       case 'profile':
         return (
           <ProfileRow

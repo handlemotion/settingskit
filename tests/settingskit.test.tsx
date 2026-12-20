@@ -3,15 +3,24 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ActionRow,
+  Button,
   ConfirmDialog,
   EmptyState,
   ProfileRow,
+  RowMenu,
+  SelectRow,
   SettingsIsland,
+  SettingsKitProvider,
   SettingsPage,
   SettingsRenderer,
+  SettingsToaster,
   ToggleRow,
   ValueRow,
   applyTheme,
+  notify,
+  useSettingsNotify,
+  type InlineSelectProps,
+  type RowMenuProps,
   type SettingsSchema,
 } from '../src/index.js';
 
@@ -188,5 +197,151 @@ describe('ConfirmDialog & theme helper', () => {
 
     applyTheme('system');
     expect(document.documentElement.getAttribute('data-theme')).toBeNull();
+  });
+});
+
+describe('SettingsKitProvider host-app wiring & fallback', () => {
+  it('uses wired host Menu and Select while falling back to built-in Switch', async () => {
+    const user = userEvent.setup();
+    const onSelectChange = vi.fn();
+    const onToggleChange = vi.fn();
+    const onMenuAction = vi.fn();
+
+    function HostSelect<T extends string>({
+      value,
+      options,
+      onChange,
+      ariaLabel,
+    }: InlineSelectProps<T>) {
+      return (
+        <select
+          data-testid="host-select"
+          aria-label={ariaLabel}
+          value={value}
+          onChange={(e) => onChange(e.target.value as T)}
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      );
+    }
+
+    function HostMenu({ ariaLabel, items }: RowMenuProps) {
+      return (
+        <div data-testid="host-menu" aria-label={ariaLabel}>
+          {items.map((item, i) =>
+            item.type === 'separator' ? null : (
+              <button key={i} type="button" onClick={item.onSelect}>
+                {item.label}
+              </button>
+            ),
+          )}
+        </div>
+      );
+    }
+
+    render(
+      <SettingsKitProvider components={{ Select: HostSelect, Menu: HostMenu }}>
+        <SettingsIsland>
+          <SelectRow
+            label="Region"
+            value="us"
+            options={[
+              { value: 'us', label: 'US' },
+              { value: 'eu', label: 'EU' },
+            ]}
+            onChange={onSelectChange}
+          />
+          <ToggleRow label="Sync" checked={false} onChange={onToggleChange} />
+          <ActionRow
+            label="Node"
+            menuItems={[{ label: 'Restart', onSelect: onMenuAction }]}
+          />
+        </SettingsIsland>
+      </SettingsKitProvider>,
+    );
+
+    await user.selectOptions(screen.getByTestId('host-select'), 'eu');
+    expect(onSelectChange).toHaveBeenCalledWith('eu');
+
+    // Unwired Switch falls back to SettingsKit's built-in ToggleSwitch
+    await user.click(screen.getByRole('switch', { name: 'Sync' }));
+    expect(onToggleChange).toHaveBeenCalledWith(true);
+
+    // Wired Menu renders host component
+    expect(screen.getByTestId('host-menu')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Restart' }));
+    expect(onMenuAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('routes useSettingsNotify to wired toast adapter and suppresses SettingsToaster', async () => {
+    const user = userEvent.setup();
+    const hostToast = {
+      success: vi.fn(),
+      error: vi.fn(),
+      dismiss: vi.fn(),
+    };
+
+    function Trigger() {
+      const toast = useSettingsNotify();
+      return (
+        <>
+          <Button onClick={() => toast.success('Saved', { description: 'Done' })}>
+            Trigger toast
+          </Button>
+          <SettingsToaster />
+        </>
+      );
+    }
+
+    const { container } = render(
+      <SettingsKitProvider toast={hostToast}>
+        <Trigger />
+      </SettingsKitProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trigger toast' }));
+    expect(hostToast.success).toHaveBeenCalledWith('Saved', { description: 'Done' });
+    // SettingsToaster returns null when a custom toast adapter is wired
+    expect(container.querySelector('[data-sonner-toaster]')).toBeNull();
+  });
+
+  it('falls back to built-in notify when no toast adapter is wired', () => {
+    let resolved: unknown;
+    function Inspector() {
+      resolved = useSettingsNotify();
+      return null;
+    }
+
+    render(<Inspector />);
+    expect(resolved).toBe(notify);
+  });
+
+  it('renders built-in RowMenu with item icons and triggers onSelect', async () => {
+    const user = userEvent.setup();
+    const onCopy = vi.fn();
+
+    render(
+      <RowMenu
+        ariaLabel="Device options"
+        items={[
+          {
+            label: 'Copy ID',
+            icon: <span data-testid="copy-icon" />,
+            onSelect: onCopy,
+          },
+        ]}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Device options' });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByTestId('copy-icon')).toBeInTheDocument();
+    await user.click(screen.getByText('Copy ID'));
+    expect(onCopy).toHaveBeenCalledTimes(1);
   });
 });
