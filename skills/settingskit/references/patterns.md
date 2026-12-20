@@ -4,6 +4,7 @@
 
 ```tsx
 import { useState } from 'react';
+import { GitHubDark } from '@ridemountainpig/svgl-react';
 import '@handlemotion/settingskit/styles.css';
 import {
   ActionRow,
@@ -98,14 +99,23 @@ export function AppSettings() {
               action={<SectionAction onClick={() => notify.success('Add flow opened')}>+ Add</SectionAction>}
               empty={<EmptyState title="No integrations connected" />}
             >
+              {/* Prefer @ridemountainpig/svgl-react for known providers, or faviconUrl for automatic favicons */}
               <ActionRow
                 label="GitHub"
-                faviconUrl="https://github.com"
+                icon={<GitHubDark width={16} height={16} />}
                 status="connected"
                 description="Connected · 4 repositories"
                 actionLabel="Disconnect"
                 actionVariant="danger"
                 onAction={() => notify.success('GitHub disconnected')}
+              />
+              <ActionRow
+                label="Acme"
+                faviconUrl="https://acme.example.com"
+                status="idle"
+                description="Not connected"
+                actionLabel="Connect"
+                onAction={() => notify.success('Acme connected')}
               />
             </SettingsIsland>
           )
