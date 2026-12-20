@@ -69,7 +69,15 @@ An island (`<SettingsIsland>`) is one rounded card representing a single mental 
 - **Confirm destructive actions**: Removing a device, revoking a key, or deleting a workspace must either use `<ConfirmDialog variant="danger">` or an undoable toast (`notify.success('Device removed', { action: { label: 'Undo', onClick } })`).
 - **3+ actions on a row**: Never stack multiple buttons in one row. Use `ActionRow` with `menuItems` (`RowMenu`) and place the destructive item last after a `{ type: 'separator' }` with `tone: 'danger'`.
 
-## 7. Copy & Micro-Typography Hygiene
+## 7. Icons & Provider Logos
+
+Never hand-roll or hand-draw `<svg>` icons for settings UI or providers.
+
+- **UI & settings icons** (tabs, devices, controls, generic rows): Import from an established icon library. **Central Icons** (`@central-icons-react/*`) is ideal when your project holds an Iconists license; otherwise use **Lucide** (`lucide-react`, the open-source default bundled by SettingsKit).
+- **Provider & brand icons** (OAuth providers, MCP servers, third-party integrations): Pull official marks from **`@ridemountainpig/svgl-react`** (`svgl.app` React components, picking light/dark variants when available) or pass `faviconUrl="https://..."` on `<ActionRow />` so `<ServiceFavicon />` loads the site's favicon automatically.
+- **No inline `<svg>` paths**: If a provider has no `svgl` component, fall back to `faviconUrl` (never draw a stand-in logo by hand).
+
+## 8. Copy & Micro-Typography Hygiene
 
 - **Sentence case** everywhere (`Thinking depth`, `Silence timeout`, `Password manager`).
 - **One-line subtitles**: Row descriptions truncate to one line—keep them under ~55 characters.

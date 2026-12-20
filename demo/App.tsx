@@ -1,11 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import {
+  Gemini,
+  GitHubDark,
+  GitHubLight,
+  GoogleAntigravity,
+  Linear,
+  OnePasswordDark,
+  OnePasswordLight,
+  Slack,
+} from '@ridemountainpig/svgl-react';
+import { Code2, Laptop, Plug, Settings } from 'lucide-react';
 import {
   ActionRow,
   Button,
   ConfirmDialog,
   EmptyState,
   LinkRow,
-  PlugIcon,
   ProfileRow,
   SectionAction,
   SelectRow,
@@ -22,69 +32,27 @@ import {
   useTheme,
   type SettingsSchema,
   type SettingsValueMap,
+  type ThemeMode,
 } from '@handlemotion/settingskit';
 
-function GearIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="8" cy="8" r="2.25" stroke="currentColor" strokeWidth="1.4" />
-      <path
-        d="M8 1.75V3.1M8 12.9V14.25M1.75 8H3.1M12.9 8H14.25M3.58 3.58L4.53 4.53M11.47 11.47L12.42 12.42M12.42 3.58L11.47 4.53M4.53 11.47L3.58 12.42"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
-    </svg>
+function useIsDarkTheme(mode: ThemeMode): boolean {
+  const [prefersDark, setPrefersDark] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : true,
   );
-}
 
-function CodeIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path
-        d="M5.5 4.5L2 8L5.5 11.5M10.5 4.5L14 8L10.5 11.5M9 3L7 13"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (event: MediaQueryListEvent) => setPrefersDark(event.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
-function LaptopIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="2.25" y="3" width="11.5" height="7.75" rx="1.4" stroke="currentColor" strokeWidth="1.4" />
-      <path d="M1.25 12.75H14.75" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function SparkIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-      <path d="M8 1.5L9.65 6.35L14.5 8L9.65 9.65L8 14.5L6.35 9.65L1.5 8L6.35 6.35L8 1.5Z" />
-    </svg>
-  );
-}
-
-function KeyIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="5.5" cy="8" r="2.75" stroke="currentColor" strokeWidth="1.4" />
-      <path d="M8.25 8H14M12 8V10.25M14 8V9.75" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function LockIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="3" y="7" width="10" height="7" rx="2" stroke="currentColor" strokeWidth="1.4" />
-      <path d="M5.25 7V5.25a2.75 2.75 0 0 1 5.5 0V7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  );
+  if (mode === 'dark') return true;
+  if (mode === 'light') return false;
+  return prefersDark;
 }
 
 interface Device {
@@ -174,6 +142,7 @@ const SCHEMA_DEMO: SettingsSchema = {
 
 export function App() {
   const [theme, setTheme] = useTheme('settingskit-demo-theme', 'system');
+  const isDark = useIsDarkTheme(theme);
 
   // General tab state
   const [name, setName] = useState('Mina Chen');
@@ -192,10 +161,16 @@ export function App() {
   // Connections tab state
   const [onePasswordConnected, setOnePasswordConnected] = useState(true);
   const [mcpServers, setMcpServers] = useState([
-    { id: 'linear', name: 'Linear', url: 'https://linear.app', tools: 18, connected: true },
-    { id: 'github', name: 'GitHub', url: 'https://github.com', tools: 24, connected: true },
-    { id: 'slack', name: 'Slack', url: 'https://slack.com', tools: 9, connected: false },
+    { id: 'linear', name: 'Linear', tools: 18, connected: true },
+    { id: 'github', name: 'GitHub', tools: 24, connected: true },
+    { id: 'slack', name: 'Slack', tools: 9, connected: false },
   ]);
+
+  const mcpIcons: Record<string, ReactNode> = {
+    linear: <Linear width={16} height={16} />,
+    github: isDark ? <GitHubDark width={16} height={16} /> : <GitHubLight width={16} height={16} />,
+    slack: <Slack width={16} height={16} />,
+  };
 
   // Dialogs
   const [editNameOpen, setEditNameOpen] = useState(false);
@@ -249,9 +224,9 @@ export function App() {
       <SettingsPage
         defaultTab="general"
         tabs={[
-          { id: 'general', label: 'General', icon: <GearIcon /> },
-          { id: 'connections', label: 'Connections', icon: <PlugIcon size={14} /> },
-          { id: 'schema', label: 'Schema (JSON)', icon: <CodeIcon /> },
+          { id: 'general', label: 'General', icon: <Settings size={14} strokeWidth={1.75} /> },
+          { id: 'connections', label: 'Connections', icon: <Plug size={14} strokeWidth={1.75} /> },
+          { id: 'schema', label: 'Schema (JSON)', icon: <Code2 size={14} strokeWidth={1.75} /> },
         ]}
       >
         {(activeTab) => {
@@ -261,7 +236,13 @@ export function App() {
                 <SettingsIsland title="Password manager">
                   <ActionRow
                     label="1Password"
-                    icon={<LockIcon />}
+                    icon={
+                      isDark ? (
+                        <OnePasswordDark width={16} height={16} />
+                      ) : (
+                        <OnePasswordLight width={16} height={16} />
+                      )
+                    }
                     status={onePasswordConnected ? 'connected' : 'idle'}
                     statusLabel={onePasswordConnected ? 'Connected' : 'Not connected'}
                     description={
@@ -297,7 +278,7 @@ export function App() {
                     <ActionRow
                       key={srv.id}
                       label={srv.name}
-                      faviconUrl={srv.url}
+                      icon={mcpIcons[srv.id]}
                       status={srv.connected ? 'connected' : 'idle'}
                       statusLabel={srv.connected ? 'Connected' : 'Disconnected'}
                       description={
@@ -362,7 +343,7 @@ export function App() {
               <SettingsIsland title="Setup">
                 <ActionRow
                   label="Google Antigravity"
-                  icon={<SparkIcon />}
+                  icon={<GoogleAntigravity width={16} height={16} />}
                   status={agyConnected ? 'connected' : 'idle'}
                   statusLabel={agyConnected ? 'Connected' : 'Signed out'}
                   description={
@@ -394,7 +375,7 @@ export function App() {
                 />
                 <ActionRow
                   label="Gemini API Key"
-                  icon={<KeyIcon />}
+                  icon={<Gemini width={16} height={16} />}
                   status={hasApiKey ? 'connected' : 'idle'}
                   statusLabel={hasApiKey ? 'Saved' : 'Not set'}
                   description="Powers voice and fallback tasks"
@@ -429,7 +410,7 @@ export function App() {
                   <ActionRow
                     key={device.id}
                     label={device.name}
-                    icon={<LaptopIcon />}
+                    icon={<Laptop size={16} strokeWidth={1.75} />}
                     status={device.online ? 'online' : 'idle'}
                     statusLabel={device.online ? 'Online' : 'Offline'}
                     description={[device.platform, device.output, device.lastSeen].join(' · ')}
