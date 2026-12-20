@@ -23,11 +23,12 @@ import {
   ThemeRow,
   ToggleRow,
   ValueRow,
-  notify,
+  useSettingsNotify,
   useTheme,
 } from '@handlemotion/settingskit';
 
 export function AppSettings() {
+  const toast = useSettingsNotify();
   const [theme, setTheme] = useTheme();
   const [name, setName] = useState('Alex Rivera');
   const [draftName, setDraftName] = useState(name);
@@ -96,7 +97,7 @@ export function AppSettings() {
           ) : (
             <SettingsIsland
               title="Integrations"
-              action={<SectionAction onClick={() => notify.success('Add flow opened')}>+ Add</SectionAction>}
+              action={<SectionAction onClick={() => toast.success('Add flow opened')}>+ Add</SectionAction>}
               empty={<EmptyState title="No integrations connected" />}
             >
               {/* Prefer @ridemountainpig/svgl-react for known providers, or faviconUrl for automatic favicons */}
@@ -107,7 +108,7 @@ export function AppSettings() {
                 description="Connected · 4 repositories"
                 actionLabel="Disconnect"
                 actionVariant="danger"
-                onAction={() => notify.success('GitHub disconnected')}
+                onAction={() => toast.success('GitHub disconnected')}
               />
               <ActionRow
                 label="Acme"
@@ -115,7 +116,7 @@ export function AppSettings() {
                 status="idle"
                 description="Not connected"
                 actionLabel="Connect"
-                onAction={() => notify.success('Acme connected')}
+                onAction={() => toast.success('Acme connected')}
               />
             </SettingsIsland>
           )
@@ -133,7 +134,7 @@ export function AppSettings() {
             e.preventDefault();
             setName(draftName.trim() || name);
             setNameDialogOpen(false);
-            notify.success('Name updated');
+            toast.success('Name updated');
           }}
         >
           <TextInput
@@ -158,7 +159,7 @@ export function AppSettings() {
         variant="danger"
         onConfirm={() => {
           setSignOutOpen(false);
-          notify.success('Signed out');
+          toast.success('Signed out');
         }}
       />
 
@@ -176,7 +177,7 @@ Use when generating settings directly from JSON or config:
 import { useState } from 'react';
 import {
   SettingsRenderer,
-  notify,
+  useSettingsNotify,
   useTheme,
   type SettingsSchema,
   type SettingsValueMap,
@@ -211,6 +212,7 @@ const schema: SettingsSchema = {
 };
 
 export function SchemaSettings() {
+  const toast = useSettingsNotify();
   const [theme, setTheme] = useTheme();
   const [values, setValues] = useState<SettingsValueMap>({
     push: true,
@@ -229,15 +231,19 @@ export function SchemaSettings() {
         }
         setValues((prev) => ({ ...prev, [id]: next }));
       }}
-      onAction={(actionId) => notify.success(`Triggered ${actionId}`)}
+      onAction={(actionId) => toast.success(`Triggered ${actionId}`)}
     />
   );
 }
 ```
 
-## Pattern 3: Collection Island with RowMenu (3+ Actions)
+## Pattern 3: Collection Island with RowMenu (3+ Actions, Icons Required)
+
+Every item in a 3-dot overflow menu (`RowMenu`) should include a `14px` outlined/line icon:
 
 ```tsx
+import { Copy, Pencil, Trash2 } from 'lucide-react';
+
 <SettingsIsland
   title="Devices"
   action={<SectionAction onClick={openAddDevice}>+ Add device</SectionAction>}
@@ -250,12 +256,53 @@ export function SchemaSettings() {
       status={device.online ? 'online' : 'idle'}
       statusLabel={device.online ? 'Online' : 'Offline'}
       menuItems={[
-        { label: 'Edit', onSelect: () => editDevice(device) },
-        { label: 'Copy device ID', onSelect: () => copyId(device.id) },
+        { label: 'Edit', icon: <Pencil size={14} />, onSelect: () => editDevice(device) },
+        { label: 'Copy device ID', icon: <Copy size={14} />, onSelect: () => copyId(device.id) },
         { type: 'separator' },
-        { label: 'Remove device', tone: 'danger', onSelect: () => removeDevice(device) },
+        {
+          label: 'Remove device',
+          icon: <Trash2 size={14} />,
+          tone: 'danger',
+          onSelect: () => removeDevice(device),
+        },
       ]}
     />
   ))}
 </SettingsIsland>
+```
+
+## Pattern 4: Wire a Host App's Own Dropdowns & Toasts (`<SettingsKitProvider>`)
+
+Override any subset of controls and route toasts to your app's own notification system. Anything omitted falls back to SettingsKit's built-in UI:
+
+```tsx
+import {
+  SettingsKitProvider,
+  type InlineSelectProps,
+  type RowMenuProps,
+} from '@handlemotion/settingskit';
+import { AppDropdownMenu, AppSelect, appToast } from '@/components/ui';
+
+function HostMenu({ ariaLabel, items, disabled }: RowMenuProps) {
+  return <AppDropdownMenu ariaLabel={ariaLabel} items={items} disabled={disabled} />;
+}
+
+function HostSelect<T extends string>(props: InlineSelectProps<T>) {
+  return <AppSelect {...props} />;
+}
+
+export function WiredSettings() {
+  return (
+    <SettingsKitProvider
+      components={{ Menu: HostMenu, Select: HostSelect }}
+      toast={{
+        success: (title, opts) => appToast.success(title, opts),
+        error: (title, opts) => appToast.error(title, opts),
+        dismiss: (id) => appToast.dismiss(id),
+      }}
+    >
+      <AppSettings />
+    </SettingsKitProvider>
+  );
+}
 ```

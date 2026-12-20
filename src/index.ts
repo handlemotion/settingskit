@@ -37,14 +37,32 @@ export {
   TextInput,
   ThemeSelect,
   ToggleSwitch,
+  type ButtonProps,
   type ButtonVariant,
+  type ConfirmDialogProps,
+  type InlineSelectProps,
   type RowMenuItem,
+  type RowMenuProps,
   type SelectOption,
+  type SettingsDialogProps,
   type StatusTone,
+  type TextInputProps,
+  type ToggleSwitchProps,
 } from './primitives.js';
 
 export {
+  SettingsKitProvider,
+  useSettingsKit,
+  type InlineSelectComponent,
+  type SettingsKitComponents,
+  type SettingsKitContextValue,
+  type SettingsKitProviderProps,
+  type SettingsKitToastAdapter,
+} from './provider.js';
+
+export {
   SettingsRenderer,
+  type SchemaMenuItem,
   type SchemaOption,
   type SettingsIslandSchema,
   type SettingsRowSchema,
@@ -55,7 +73,7 @@ export {
 
 export { applyTheme, useTheme, type ThemeMode } from './theme.js';
 
-export { notify, SettingsToaster, type ToastOptions } from './toast.js';
+export { notify, SettingsToaster, useSettingsNotify, type ToastOptions } from './toast.js';
 
 export {
   AlertTriangleIcon,

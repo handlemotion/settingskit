@@ -1,4 +1,4 @@
-/* SettingsKit — Eevee-inspired opinionated settings UI styles */
+/* SettingsKit — Opinionated island-and-row settings UI styles */
 
 :root {
   --sk-bg: #121213;
@@ -150,8 +150,11 @@
 .sk-page *,
 .sk-page *::before,
 .sk-page *::after,
+.sk-dialog,
 .sk-dialog *,
+.sk-popup,
 .sk-popup *,
+.sk-toast,
 .sk-toast * {
   box-sizing: border-box;
 }
@@ -281,6 +284,12 @@
   flex-shrink: 0;
   color: var(--sk-tab-icon);
   transition: color 150ms ease-out;
+}
+
+.sk-tab-icon svg {
+  display: block;
+  width: 14px;
+  height: 14px;
 }
 
 .sk-tab:hover .sk-tab-icon,
@@ -787,10 +796,15 @@
     color 150ms ease-out;
 }
 
-.sk-menu-trigger:hover,
+.sk-menu-trigger:hover:enabled,
 .sk-menu-trigger[data-popup-open] {
   background: var(--sk-btn-bg);
   color: var(--sk-text);
+}
+
+.sk-menu-trigger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* Base UI Popups & Menus */
@@ -843,6 +857,8 @@
   padding: 0 8px;
   border-radius: 6px;
   font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
   color: var(--sk-text);
   cursor: pointer;
   user-select: none;
@@ -851,6 +867,12 @@
 
 .sk-popup-item[data-highlighted] {
   background: var(--sk-row-hover);
+}
+
+.sk-popup-item[data-disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
 }
 
 .sk-popup-item--danger {
@@ -870,6 +892,12 @@
   justify-content: center;
   color: var(--sk-muted);
   flex-shrink: 0;
+}
+
+.sk-popup-item-icon svg {
+  display: block;
+  width: 14px;
+  height: 14px;
 }
 
 .sk-popup-item--danger .sk-popup-item-icon {
@@ -1018,14 +1046,40 @@
 .sk-toast-icon {
   flex-shrink: 0;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sk-toast-icon svg {
+  display: block;
 }
 
 .sk-toast-icon--success {
   color: var(--sk-ok);
 }
 
+.sk-toast-icon--success svg circle {
+  fill: currentColor;
+  stroke: currentColor;
+}
+
+.sk-toast-icon--success svg path {
+  stroke: var(--sk-surface-elevated);
+  stroke-width: 2.4;
+}
+
 .sk-toast-icon--error {
   color: var(--sk-err);
+}
+
+.sk-toast-icon--error svg path:first-of-type {
+  fill: currentColor;
+  stroke: currentColor;
+}
+
+.sk-toast-icon--error svg path:not(:first-of-type) {
+  stroke: var(--sk-surface-elevated);
+  stroke-width: 2.4;
 }
 
 .sk-toast-copy {
