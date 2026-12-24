@@ -106,9 +106,16 @@ export type SettingsRowSchema =
       subtitle?: string;
       avatarUrl?: string;
       initials?: string;
+      size?: 'default' | 'compact';
+      avatarShape?: 'circle' | 'rounded';
+      avatarActionId?: string;
+      avatarAriaLabel?: string;
+      status?: StatusTone;
+      statusLabel?: string;
       actionLabel?: string;
       actionVariant?: ButtonVariant;
       actionId?: string;
+      menuItems?: SchemaMenuItem[];
     }
   | {
       kind: 'link';
@@ -293,7 +300,21 @@ export function SettingsRenderer({
           />
         );
       }
-      case 'profile':
+      case 'profile': {
+        const menuItems: RowMenuItem[] | undefined = row.menuItems?.map((item) => {
+          if (item.type === 'separator') {
+            return item;
+          }
+          return {
+            type: 'item',
+            id: item.id,
+            label: item.label,
+            icon: resolveIcon(item.icon),
+            tone: item.tone,
+            disabled: item.disabled,
+            onSelect: () => onAction?.(item.actionId ?? item.id ?? item.label, row.id),
+          };
+        });
         return (
           <ProfileRow
             key={row.id}
@@ -301,13 +322,25 @@ export function SettingsRenderer({
             subtitle={row.subtitle}
             avatarUrl={row.avatarUrl}
             initials={row.initials}
+            size={row.size}
+            avatarShape={row.avatarShape}
+            avatarAriaLabel={row.avatarAriaLabel}
+            onAvatarClick={
+              row.avatarActionId && onAction
+                ? () => onAction(row.avatarActionId!, row.id)
+                : undefined
+            }
+            status={row.status}
+            statusLabel={row.statusLabel}
             actionLabel={row.actionLabel}
             actionVariant={row.actionVariant}
+            menuItems={menuItems}
             onAction={
               onAction ? () => onAction(row.actionId ?? row.id, row.id) : undefined
             }
           />
         );
+      }
       case 'link':
         return (
           <LinkRow

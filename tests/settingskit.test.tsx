@@ -345,3 +345,61 @@ describe('SettingsKitProvider host-app wiring & fallback', () => {
     expect(onCopy).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('ProfileRow (large left profile picture)', () => {
+  it('renders large profile row by default and triggers onAvatarClick when interactive', async () => {
+    const user = userEvent.setup();
+    const onAvatarClick = vi.fn();
+    const onSignOut = vi.fn();
+
+    const { container } = render(
+      <SettingsIsland>
+        <ProfileRow
+          name="Mina Chen"
+          subtitle="mina@handlemotion.dev"
+          onAvatarClick={onAvatarClick}
+          actionLabel="Sign out"
+          onAction={onSignOut}
+        />
+      </SettingsIsland>,
+    );
+
+    expect(container.querySelector('.sk-row--profile')).toBeInTheDocument();
+    expect(container.querySelector('.sk-avatar')).toHaveTextContent('MC');
+
+    await user.click(screen.getByRole('button', { name: 'Change photo for Mina Chen' }));
+    expect(onAvatarClick).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(onSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports compact member rows with rounded shape, badge, and RowMenu', async () => {
+    const user = userEvent.setup();
+    const onRemove = vi.fn();
+
+    const { container } = render(
+      <SettingsIsland title="Members">
+        <ProfileRow
+          size="compact"
+          avatarShape="rounded"
+          name="Handlemotion"
+          subtitle="4 members"
+          badge="Owner"
+          menuItems={[{ label: 'Remove', tone: 'danger', onSelect: onRemove }]}
+        />
+      </SettingsIsland>,
+    );
+
+    expect(container.querySelector('.sk-row--profile-compact')).toBeInTheDocument();
+    expect(container.querySelector('.sk-avatar--compact.sk-avatar--rounded')).toBeInTheDocument();
+    expect(screen.getByText('Owner')).toBeInTheDocument();
+
+    const trigger = screen.getByRole('button', { name: 'Options for Handlemotion' });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    await user.click(await screen.findByText('Remove'));
+    expect(onRemove).toHaveBeenCalledTimes(1);
+  });
+});
+

@@ -306,3 +306,45 @@ export function WiredSettings() {
   );
 }
 ```
+
+## Pattern 5: Big-Avatar Profile & Team Member Rows (`<ProfileRow />`)
+
+Use default `ProfileRow` (`48px` left avatar, `72px` row) for the signed-in account or organization header—optionally clickable to upload/change the picture—and `size="compact"` (`40px` left avatar, `60px` row) for team member lists:
+
+```tsx
+import { Shield, Trash2 } from 'lucide-react';
+import { ProfileRow, SettingsIsland } from '@handlemotion/settingskit';
+
+// Top untitled identity island with clickable 48px avatar
+<SettingsIsland>
+  <ProfileRow
+    name={user.name}
+    subtitle={user.email}
+    avatarUrl={user.image}
+    onAvatarClick={openAvatarPicker}
+    actionLabel="Sign out"
+    actionVariant="danger"
+    onAction={signOut}
+  />
+</SettingsIsland>
+
+// Organization members with 40px left avatars and overflow menus
+<SettingsIsland title="Members">
+  {members.map((m) => (
+    <ProfileRow
+      key={m.id}
+      size="compact"
+      name={m.name}
+      subtitle={m.email}
+      avatarUrl={m.image}
+      badge={m.role}
+      menuItems={[
+        { label: 'Make admin', icon: <Shield size={14} />, onSelect: () => promote(m) },
+        { type: 'separator' },
+        { label: 'Remove member', icon: <Trash2 size={14} />, tone: 'danger', onSelect: () => remove(m) },
+      ]}
+    />
+  ))}
+</SettingsIsland>
+```
+
