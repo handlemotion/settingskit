@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode } from 'react';
+import { useEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { ChevronRightIcon, ExternalLinkIcon } from './icons.js';
 import {
   Button,
@@ -289,10 +289,19 @@ export function ProfileRow({
   avatar,
   avatarUrl,
   initials,
+  size = 'default',
+  avatarShape = 'circle',
+  onAvatarClick,
+  avatarAriaLabel,
+  status,
+  statusLabel,
+  badge,
   actionLabel,
   actionVariant = 'danger',
   actionDisabled = false,
   onAction,
+  menuItems,
+  menuAriaLabel,
   trailing,
 }: {
   name: string;
@@ -300,34 +309,90 @@ export function ProfileRow({
   avatar?: ReactNode;
   avatarUrl?: string;
   initials?: string;
+  /** 'default' shows a prominent 48px profile picture on the left; 'compact' uses 40px for member lists. */
+  size?: 'default' | 'compact';
+  /** 'circle' for people, 'rounded' for organizations or workspaces. */
+  avatarShape?: 'circle' | 'rounded';
+  /** When set, clicking the profile picture triggers this handler (e.g., to change or upload a photo). */
+  onAvatarClick?: () => void;
+  avatarAriaLabel?: string;
+  status?: StatusTone;
+  statusLabel?: string;
+  badge?: ReactNode;
   actionLabel?: string;
   actionVariant?: ButtonVariant;
   actionDisabled?: boolean;
   onAction?: () => void;
+  menuItems?: RowMenuItem[];
+  menuAriaLabel?: string;
   trailing?: ReactNode;
 }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [avatarUrl]);
+
+  const avatarClass = [
+    'sk-avatar',
+    size === 'compact' ? 'sk-avatar--compact' : '',
+    avatarShape === 'rounded' ? 'sk-avatar--rounded' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const showImg = Boolean(avatarUrl && !imgFailed);
+  const avatarGraphic = avatar ?? (
+    <span className={avatarClass} aria-hidden="true">
+      {showImg ? (
+        <img src={avatarUrl} alt="" onError={() => setImgFailed(true)} />
+      ) : (
+        (initials ?? initialsFrom(name))
+      )}
+    </span>
+  );
+
+  const resolvedTrailing = trailing ?? (
+    <>
+      {actionLabel && onAction ? (
+        <Button variant={actionVariant} disabled={actionDisabled} onClick={onAction}>
+          {actionLabel}
+        </Button>
+      ) : null}
+      {menuItems && menuItems.length > 0 ? (
+        <RowMenu ariaLabel={menuAriaLabel ?? `Options for ${name}`} items={menuItems} />
+      ) : null}
+    </>
+  );
+
+  const rowClass =
+    size === 'compact' ? 'sk-row sk-row--profile-compact' : 'sk-row sk-row--profile';
+
   return (
-    <div className="sk-row sk-row--profile">
+    <div className={rowClass}>
       <div className="sk-row-lead">
-        {avatar ?? (
-          <span className="sk-avatar" aria-hidden="true">
-            {avatarUrl ? <img src={avatarUrl} alt="" /> : (initials ?? initialsFrom(name))}
-          </span>
+        {onAvatarClick ? (
+          <button
+            type="button"
+            className={`sk-avatar-btn ${avatarShape === 'rounded' ? 'sk-avatar-btn--rounded' : ''}`.trim()}
+            aria-label={avatarAriaLabel ?? `Change photo for ${name}`}
+            onClick={onAvatarClick}
+          >
+            {avatarGraphic}
+          </button>
+        ) : (
+          avatarGraphic
         )}
         <div className="sk-row-copy">
-          <span className="sk-row-label">{name}</span>
+          <div className="sk-row-title-line">
+            <span className="sk-row-label">{name}</span>
+            {status ? <StatusDot tone={status} title={statusLabel} /> : null}
+            {badge ? <span className="sk-row-badge">{badge}</span> : null}
+          </div>
           {subtitle ? <span className="sk-row-description">{subtitle}</span> : null}
         </div>
       </div>
-      {trailing ? (
-        <div className="sk-row-trailing">{trailing}</div>
-      ) : actionLabel && onAction ? (
-        <div className="sk-row-trailing">
-          <Button variant={actionVariant} disabled={actionDisabled} onClick={onAction}>
-            {actionLabel}
-          </Button>
-        </div>
-      ) : null}
+      {resolvedTrailing ? <div className="sk-row-trailing">{resolvedTrailing}</div> : null}
     </div>
   );
 }
