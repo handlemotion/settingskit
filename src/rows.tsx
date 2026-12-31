@@ -1,5 +1,6 @@
 import type { InputHTMLAttributes, ReactNode } from 'react';
-import { ChevronRightIcon, ExternalLinkIcon } from './icons.js';
+import { UserAvatar, type UserAvatarShape } from './avatar.js';
+import { CameraIcon, ChevronRightIcon, ExternalLinkIcon, PlusIcon } from './icons.js';
 import {
   Button,
   IconBadge,
@@ -275,20 +276,21 @@ export function ActionRow({
   );
 }
 
-function initialsFrom(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  const first = parts[0]?.[0] ?? '';
-  const second = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : '';
-  return (first + second).toUpperCase();
-}
-
 export function ProfileRow({
   name,
   subtitle,
+  email,
   avatar,
   avatarUrl,
+  src,
   initials,
+  size = 'default',
+  shape = 'circle',
+  status,
+  statusLabel,
+  badge,
+  onEditPhoto,
+  editPhotoLabel = 'Edit profile photo',
   actionLabel,
   actionVariant = 'danger',
   actionDisabled = false,
@@ -297,25 +299,71 @@ export function ProfileRow({
 }: {
   name: string;
   subtitle?: string;
+  email?: string | null;
   avatar?: ReactNode;
-  avatarUrl?: string;
+  /** Alias for `src` (kept for backwards compatibility). */
+  avatarUrl?: string | null;
+  src?: string | null;
   initials?: string;
+  /** `default` uses a `48px` avatar for top identity cards; `compact` uses `40px` for member lists. */
+  size?: 'default' | 'compact';
+  shape?: UserAvatarShape;
+  status?: StatusTone;
+  statusLabel?: string;
+  badge?: ReactNode;
+  /** When passed, clicking the avatar opens the photo editor flow with a hover camera overlay. */
+  onEditPhoto?: () => void;
+  editPhotoLabel?: string;
   actionLabel?: string;
   actionVariant?: ButtonVariant;
   actionDisabled?: boolean;
   onAction?: () => void;
   trailing?: ReactNode;
 }) {
+  const isCompact = size === 'compact';
+  const resolvedSrc = src ?? avatarUrl ?? null;
+
+  const avatarNode = avatar ?? (
+    <UserAvatar
+      src={resolvedSrc}
+      name={name}
+      email={email ?? subtitle}
+      initials={initials}
+      size={isCompact ? 'compact' : 'lg'}
+      shape={shape}
+    />
+  );
+
+  const leadGraphic = onEditPhoto ? (
+    <button
+      type="button"
+      onClick={onEditPhoto}
+      aria-label={editPhotoLabel}
+      className={`sk-profile-avatar-btn ${
+        shape === 'rounded' ? 'sk-profile-avatar-btn--rounded' : ''
+      }`.trim()}
+    >
+      {avatarNode}
+      <span aria-hidden="true" className="sk-profile-avatar-overlay">
+        <CameraIcon size={16} />
+      </span>
+    </button>
+  ) : (
+    avatarNode
+  );
+
   return (
-    <div className="sk-row sk-row--profile">
+    <div
+      className={`sk-row sk-row--profile ${isCompact ? 'sk-row--profile-compact' : ''}`.trim()}
+    >
       <div className="sk-row-lead">
-        {avatar ?? (
-          <span className="sk-avatar" aria-hidden="true">
-            {avatarUrl ? <img src={avatarUrl} alt="" /> : (initials ?? initialsFrom(name))}
-          </span>
-        )}
+        {leadGraphic}
         <div className="sk-row-copy">
-          <span className="sk-row-label">{name}</span>
+          <div className="sk-row-title-line">
+            <span className="sk-row-label sk-row-label--profile">{name}</span>
+            {status ? <StatusDot tone={status} title={statusLabel} /> : null}
+            {badge ? <span className="sk-row-badge">{badge}</span> : null}
+          </div>
           {subtitle ? <span className="sk-row-description">{subtitle}</span> : null}
         </div>
       </div>
@@ -328,6 +376,108 @@ export function ProfileRow({
           </Button>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * Dashed-badge collection add row placed at the bottom of an island (e.g. "Add a device").
+ */
+export function AddRow({
+  label,
+  icon,
+  disabled = false,
+  loading = false,
+  ariaLabel,
+  onClick,
+  className = '',
+}: {
+  label: string;
+  icon?: ReactNode;
+  disabled?: boolean;
+  loading?: boolean;
+  ariaLabel?: string;
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      aria-busy={loading || undefined}
+      disabled={disabled || loading}
+      onClick={onClick}
+      className={`sk-row sk-row--rich sk-row--interactive sk-row--add ${className}`.trim()}
+    >
+      <div className="sk-row-lead">
+        <span aria-hidden="true" className="sk-icon-badge sk-icon-badge--dashed">
+          {icon ?? <PlusIcon size={16} />}
+        </span>
+        <span className={`sk-row-label sk-row-add-label ${loading ? 'sk-row-add-label--loading' : ''}`.trim()}>
+          {label}
+        </span>
+      </div>
+    </button>
+  );
+}
+
+export type MeterTone = 'default' | 'warn' | 'danger';
+
+/**
+ * Usage / quota bar row: label (+ optional muted hint) on the left, tabular-nums amount on
+ * the right, and a rounded progress track underneath.
+ */
+export function MeterRow({
+  label,
+  value,
+  max = 100,
+  amount,
+  hint,
+  tone,
+  warn = false,
+  ariaLabel,
+  className = '',
+}: {
+  label: string;
+  value: number;
+  max?: number;
+  /** Right-aligned figure, e.g. `"8.4 of 10 GB"`. */
+  amount?: ReactNode;
+  /** Optional muted qualifier in parentheses after the label. */
+  hint?: ReactNode;
+  tone?: MeterTone;
+  /** Shorthand for `tone="warn"` when nearing a limit. */
+  warn?: boolean;
+  ariaLabel?: string;
+  className?: string;
+}) {
+  const safeMax = Math.max(max, 1);
+  const clamped = Math.min(Math.max(value, 0), safeMax);
+  const pct = (clamped / safeMax) * 100;
+  const resolvedTone: MeterTone = tone ?? (warn ? 'warn' : 'default');
+
+  return (
+    <div
+      role="meter"
+      aria-label={ariaLabel ?? label}
+      aria-valuemin={0}
+      aria-valuemax={safeMax}
+      aria-valuenow={clamped}
+      className={`sk-meter-row ${className}`.trim()}
+    >
+      <div className="sk-meter-header">
+        <span className="sk-meter-label">
+          {label}
+          {hint ? <span className="sk-meter-hint"> ({hint})</span> : null}
+        </span>
+        {amount ? <span className="sk-meter-amount">{amount}</span> : null}
+      </div>
+      <div className="sk-meter-track">
+        <div
+          className={`sk-meter-fill sk-meter-fill--${resolvedTone}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
     </div>
   );
 }

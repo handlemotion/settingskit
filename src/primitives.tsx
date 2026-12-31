@@ -1,6 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { Select } from '@base-ui/react/select';
+import { Tooltip } from '@base-ui/react/tooltip';
 import {
   useEffect,
   useState,
@@ -12,12 +13,14 @@ import {
   CheckIcon,
   ChevronGrabberIcon,
   EllipsisIcon,
+  InfoIcon,
   MoonIcon,
   PlugIcon,
   SunIcon,
   SystemIcon,
 } from './icons.js';
 import { useSettingsKit } from './provider.js';
+import { SettingsSkeleton } from './skeleton.js';
 import type { ThemeMode } from './theme.js';
 
 export type ButtonVariant = 'default' | 'primary' | 'danger';
@@ -43,28 +46,90 @@ export function Button(props: ButtonProps) {
   );
 }
 
+/** Stable anchor ID derived from a section title (e.g. `"API keys"` → `"settings-api-keys"`). */
+export function settingsSectionId(title: string): string {
+  return `settings-${title
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/gu, '-')
+    .replaceAll(/^-|-$/gu, '')}`;
+}
+
 export function SettingsSection({
+  id,
   title,
+  info,
+  description,
   action,
+  actions,
   footer,
+  loading,
+  loadingLabel,
+  skeletonId,
   className = '',
   children,
 }: {
+  id?: string;
   title?: string;
+  /** Short explanation rendered inside an accessible tooltip behind an info icon next to the title. */
+  info?: string;
+  /** Optional subtitle displayed below the section title. */
+  description?: ReactNode;
   action?: ReactNode;
+  /** Alias for `action` when placing section-level controls on the title line. */
+  actions?: ReactNode;
   footer?: ReactNode;
+  loading?: boolean;
+  loadingLabel?: string;
+  skeletonId?: string;
   className?: string;
   children: ReactNode;
 }) {
+  const headerAction = action ?? actions;
+  const sectionId = id ?? (title ? settingsSectionId(title) : undefined);
+
+  const body = loading ? (
+    <SettingsSkeleton id={skeletonId} loading label={loadingLabel}>
+      {children}
+    </SettingsSkeleton>
+  ) : (
+    children
+  );
+
   return (
-    <section className={`sk-section ${className}`.trim()}>
-      {title || action ? (
+    <section id={sectionId} className={`sk-section ${className}`.trim()}>
+      {title || headerAction || description ? (
         <div className="sk-section-header">
-          {title ? <h2 className="sk-section-title">{title}</h2> : <span />}
-          {action ?? null}
+          <div className="sk-section-header-copy">
+            {title ? (
+              <h2 className="sk-section-title">
+                <span>{title}</span>
+                {info ? (
+                  <Tooltip.Provider delay={300}>
+                    <Tooltip.Root>
+                      <Tooltip.Trigger
+                        aria-label={info}
+                        className="sk-section-info-btn"
+                      >
+                        <InfoIcon size={13} />
+                      </Tooltip.Trigger>
+                      <Tooltip.Portal>
+                        <Tooltip.Positioner sideOffset={6} className="sk-positioner">
+                          <Tooltip.Popup className="sk-tooltip">
+                            {info}
+                          </Tooltip.Popup>
+                        </Tooltip.Positioner>
+                      </Tooltip.Portal>
+                    </Tooltip.Root>
+                  </Tooltip.Provider>
+                ) : null}
+              </h2>
+            ) : null}
+            {description ? <p className="sk-section-description">{description}</p> : null}
+          </div>
+          {headerAction ? <div className="sk-section-header-actions">{headerAction}</div> : null}
         </div>
       ) : null}
-      {children}
+      {body}
       {footer ? <p className="sk-section-footer">{footer}</p> : null}
     </section>
   );

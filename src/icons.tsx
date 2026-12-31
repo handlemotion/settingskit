@@ -1,13 +1,16 @@
 import {
+  Camera,
   Check,
   ChevronRight,
   ChevronsUpDown,
   CircleCheck,
   Ellipsis,
   ExternalLink,
+  Info,
   Moon,
   Monitor,
   Plug,
+  Plus,
   Sun,
   TriangleAlert,
   type LucideProps,
@@ -41,6 +44,18 @@ export function SunIcon({ size = 14, strokeWidth = 1.75, ...props }: IconProps) 
 
 export function PlugIcon({ size = 15, strokeWidth = 1.75, ...props }: IconProps) {
   return <Plug size={size} strokeWidth={strokeWidth} aria-hidden="true" {...props} />;
+}
+
+export function PlusIcon({ size = 16, strokeWidth = 1.75, ...props }: IconProps) {
+  return <Plus size={size} strokeWidth={strokeWidth} aria-hidden="true" {...props} />;
+}
+
+export function InfoIcon({ size = 14, strokeWidth = 1.75, ...props }: IconProps) {
+  return <Info size={size} strokeWidth={strokeWidth} aria-hidden="true" {...props} />;
+}
+
+export function CameraIcon({ size = 16, strokeWidth = 1.75, ...props }: IconProps) {
+  return <Camera size={size} strokeWidth={strokeWidth} aria-hidden="true" {...props} />;
 }
 
 export function ChevronRightIcon({ size = 14, strokeWidth = 1.75, ...props }: IconProps) {
