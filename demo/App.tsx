@@ -12,6 +12,7 @@ import {
 import {
   Code2,
   Copy,
+  Gauge,
   Laptop,
   Layers,
   Pencil,
@@ -22,11 +23,16 @@ import {
 } from 'lucide-react';
 import {
   ActionRow,
+  AddRow,
   Button,
   ConfirmDialog,
   EmptyState,
+  InputRow,
   LinkRow,
   Menu,
+  MeterRow,
+  PhotoEditorDialog,
+  PhotoRow,
   ProfileRow,
   SectionAction,
   SelectRow,
@@ -34,13 +40,17 @@ import {
   SettingsIsland,
   SettingsKitProvider,
   SettingsPage,
+  SettingsPageHeader,
   SettingsRenderer,
+  SettingsSkeleton,
   SettingsToaster,
   TextInput,
   ThemeRow,
   ToggleRow,
+  UserAvatar,
   ValueRow,
   notify,
+  usePendingChanges,
   useSettingsNotify,
   useTheme,
   type InlineSelectProps,
@@ -49,6 +59,11 @@ import {
   type SettingsValueMap,
   type ThemeMode,
 } from '@handlemotion/settingskit';
+
+function readDemoParam(name: string): string | null {
+  if (typeof window === 'undefined') return null;
+  return new URLSearchParams(window.location.search).get(name);
+}
 
 function useIsDarkTheme(mode: ThemeMode): boolean {
   const [prefersDark, setPrefersDark] = useState(() =>
@@ -103,7 +118,8 @@ const SCHEMA_DEMO: SettingsSchema = {
     {
       id: 'assistant',
       title: 'Assistant',
-      footer: 'Changes in this island are rendered from a single JSON schema object.',
+      info: 'Rendered directly from a JSON schema object.',
+      footer: 'Changes in this island use SettingsRenderer with zero manual layout code.',
       rows: [
         {
           kind: 'select',
@@ -121,10 +137,12 @@ const SCHEMA_DEMO: SettingsSchema = {
           description: 'Post a concise 2-line recap when workers finish',
         },
         {
-          kind: 'toggle',
-          id: 'soundEffects',
-          label: 'Completion chime',
-          description: 'Play a subtle chime when a run needs attention',
+          kind: 'meter',
+          id: 'quota',
+          label: 'Monthly tokens',
+          value: 74,
+          max: 100,
+          amount: '7.4M of 10M',
         },
       ],
     },
@@ -133,14 +151,24 @@ const SCHEMA_DEMO: SettingsSchema = {
       title: 'Workspace',
       rows: [
         {
+          kind: 'photo',
+          id: 'photo',
+          label: 'Logo',
+          name: 'Handlemotion',
+          actionId: 'edit-photo',
+        },
+        {
           kind: 'value',
           id: 'workspaceName',
           label: 'Workspace',
           actionId: 'edit-workspace',
         },
+        { kind: 'theme', id: 'theme' },
         {
-          kind: 'theme',
-          id: 'theme',
+          kind: 'add',
+          id: 'add-member',
+          label: 'Invite a teammate',
+          actionId: 'invite-member',
         },
         {
           kind: 'link',
@@ -295,7 +323,7 @@ function HostWiredPreview({
         />
         <ToggleRow
           label="Background sync"
-          description="Unwired control — always falls back to SettingsKit"
+          description="Unwired control falls back to SettingsKit"
           checked={autoSync}
           onChange={setAutoSync}
         />
@@ -330,22 +358,110 @@ function HostWiredPreview({
   );
 }
 
+const SAMPLE_USAGE = {
+  storageGb: 6.4,
+  storageLimitGb: 10,
+  runs: 870,
+  runsLimit: 1000,
+  seats: 10,
+  seatsLimit: 10,
+};
+
+function UsageTab({ loading }: { loading: boolean }) {
+  const data = loading ? undefined : SAMPLE_USAGE;
+  return (
+    <>
+      <SettingsSkeleton
+        id="demo-usage"
+        data={data}
+        sample={SAMPLE_USAGE}
+        label="Loading usage"
+      >
+        {(usage) => (
+          <SettingsIsland
+            title="Usage"
+            info="Quotas reset on the first day of each billing cycle."
+            footer="Meters automatically switch to amber near limits and red when full."
+          >
+            <MeterRow
+              label="Storage"
+              value={usage.storageGb}
+              max={usage.storageLimitGb}
+              amount={`${usage.storageGb} of ${usage.storageLimitGb} GB`}
+            />
+            <MeterRow
+              label="Monthly runs"
+              hint="resets May 1"
+              value={usage.runs}
+              max={usage.runsLimit}
+              amount={`${usage.runs} of ${usage.runsLimit}`}
+              tone="warn"
+            />
+            <MeterRow
+              label="Workspace seats"
+              value={usage.seats}
+              max={usage.seatsLimit}
+              amount={`${usage.seats} of ${usage.seatsLimit}`}
+              tone="danger"
+            />
+            <AddRow
+              label="Add extra seats"
+              onClick={() => notify.success('Seat request sent')}
+            />
+          </SettingsIsland>
+        )}
+      </SettingsSkeleton>
+
+      <SettingsIsland title="Billing">
+        <EmptyState
+          variant="restricted"
+          title="Only workspace admins can manage billing"
+          description="Ask an admin to change your plan or payment method."
+        />
+      </SettingsIsland>
+
+      <SettingsIsland title="Webhooks">
+        <EmptyState
+          variant="empty"
+          title="No webhooks configured"
+          action={
+            <Button variant="primary" onClick={() => notify.success('Add webhook opened')}>
+              Add webhook
+            </Button>
+          }
+        />
+      </SettingsIsland>
+    </>
+  );
+}
+
 export function App() {
-  const [theme, setTheme] = useTheme('settingskit-demo-theme', 'system');
+  const initialThemeParam = readDemoParam('theme');
+  const initialTheme: ThemeMode =
+    initialThemeParam === 'light' || initialThemeParam === 'dark' ? initialThemeParam : 'system';
+  const [theme, setTheme] = useTheme('settingskit-demo-theme', initialTheme);
   const isDark = useIsDarkTheme(theme);
+
+  const initialTab = readDemoParam('tab') ?? 'general';
+
+  // Simulated async loading toggle for skullet demonstration
+  const [simulatedLoading, setSimulatedLoading] = useState(() => readDemoParam('loading') === '1');
 
   // General tab state
   const [name, setName] = useState('Mina Chen');
   const [email] = useState('mina@handlemotion.dev');
+  const [photo, setPhoto] = useState<string | null>(null);
   const [agyConnected, setAgyConnected] = useState(true);
   const [boatConnected, setBoatConnected] = useState(true);
-  const [hasApiKey, setHasApiKey] = useState(true);
   const [devices, setDevices] = useState<Device[]>(INITIAL_DEVICES);
 
+  const [savedHandle, setSavedHandle] = useState('mina');
+  const [draftHandle, setDraftHandle] = useState(() =>
+    readDemoParam('dirty') === '1' ? 'mina-chen' : 'mina',
+  );
+  const [savingHandle, setSavingHandle] = useState(false);
+
   const [model, setModel] = useState('pro');
-  const [voice, setVoice] = useState('aoede');
-  const [thinking, setThinking] = useState('medium');
-  const [silenceTimeout, setSilenceTimeout] = useState('45000');
   const [weeklyDigest, setWeeklyDigest] = useState(true);
 
   // Connections tab state
@@ -363,12 +479,11 @@ export function App() {
   };
 
   // Dialogs
+  const [photoDialogOpen, setPhotoDialogOpen] = useState(() => readDemoParam('photo') === '1');
   const [editNameOpen, setEditNameOpen] = useState(false);
   const [draftName, setDraftName] = useState(name);
   const [editingDevice, setEditingDevice] = useState<Device | null>(null);
   const [draftDeviceName, setDraftDeviceName] = useState('');
-  const [apiKeyOpen, setApiKeyOpen] = useState(false);
-  const [draftApiKey, setDraftApiKey] = useState('');
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [addDeviceOpen, setAddDeviceOpen] = useState(false);
   const [newDeviceName, setNewDeviceName] = useState('');
@@ -377,7 +492,6 @@ export function App() {
   const [schemaValues, setSchemaValues] = useState<SettingsValueMap>({
     model: 'pro',
     autoSummarize: true,
-    soundEffects: false,
     workspaceName: 'Handlemotion',
   });
 
@@ -388,6 +502,35 @@ export function App() {
     title: string;
     description?: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (initialThemeParam === 'light' || initialThemeParam === 'dark') {
+      setTheme(initialThemeParam);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  usePendingChanges({
+    dirty: draftHandle.trim() !== savedHandle,
+    message: 'You have unsaved changes',
+    saving: savingHandle,
+    onDiscard: () => setDraftHandle(savedHandle),
+    onSave: () => {
+      setSavingHandle(true);
+      window.setTimeout(() => {
+        setSavedHandle(draftHandle.trim() || savedHandle);
+        setSavingHandle(false);
+        notify.success('Handle updated');
+      }, 250);
+    },
+  });
+
+  const handleSimulateReload = () => {
+    setSimulatedLoading(true);
+    window.setTimeout(() => {
+      setSimulatedLoading(false);
+    }, 1400);
+  };
 
   const handleRemoveDevice = (device: Device) => {
     setDevices((prev) => prev.filter((d) => d.id !== device.id));
@@ -420,12 +563,13 @@ export function App() {
   };
 
   return (
-    <>
+    <SettingsKitProvider>
       <SettingsPage
-        defaultTab="general"
+        defaultTab={initialTab}
         tabs={[
           { id: 'general', label: 'General', icon: <Settings size={14} strokeWidth={1.75} /> },
           { id: 'connections', label: 'Connections', icon: <Plug size={14} strokeWidth={1.75} /> },
+          { id: 'usage', label: 'Usage', icon: <Gauge size={14} strokeWidth={1.75} /> },
           { id: 'schema', label: 'Schema', icon: <Code2 size={14} strokeWidth={1.75} /> },
           { id: 'host', label: 'Host UI', icon: <Layers size={14} strokeWidth={1.75} /> },
         ]}
@@ -434,6 +578,7 @@ export function App() {
           if (activeTab === 'connections') {
             return (
               <>
+                <SettingsPageHeader title="Connections" />
                 <SettingsIsland title="Password manager">
                   <ActionRow
                     label="1Password"
@@ -448,7 +593,7 @@ export function App() {
                     statusLabel={onePasswordConnected ? 'Connected' : 'Not connected'}
                     description={
                       onePasswordConnected
-                        ? '1Password for Agents · Sign in to accounts in tasks'
+                        ? '1Password for Agents · Sign in to accounts'
                         : 'Sign in to accounts in tasks'
                     }
                     actionLabel={onePasswordConnected ? 'Disconnect' : 'Connect'}
@@ -463,6 +608,7 @@ export function App() {
 
                 <SettingsIsland
                   title="MCP servers"
+                  info="Tools available inside background worker runs."
                   action={
                     <SectionAction
                       onClick={() =>
@@ -540,7 +686,27 @@ export function App() {
                       ]}
                     />
                   ))}
+                  <AddRow
+                    label="Add an MCP server"
+                    onClick={() => notify.success('Add MCP server flow opened')}
+                  />
                 </SettingsIsland>
+              </>
+            );
+          }
+
+          if (activeTab === 'usage') {
+            return (
+              <>
+                <SettingsPageHeader
+                  title="Usage"
+                  actions={
+                    <Button onClick={() => setSimulatedLoading((prev) => !prev)}>
+                      {simulatedLoading ? 'Show data' : 'Preview skeleton'}
+                    </Button>
+                  }
+                />
+                <UsageTab loading={simulatedLoading} />
               </>
             );
           }
@@ -548,6 +714,7 @@ export function App() {
           if (activeTab === 'schema') {
             return (
               <>
+                <SettingsPageHeader title="Schema" />
                 <SettingsRenderer
                   schema={SCHEMA_DEMO}
                   values={{ ...schemaValues, theme }}
@@ -559,6 +726,10 @@ export function App() {
                     setSchemaValues((prev) => ({ ...prev, [id]: next }));
                   }}
                   onAction={(actionId) => {
+                    if (actionId === 'edit-photo') {
+                      setPhotoDialogOpen(true);
+                      return;
+                    }
                     notify.success(`Triggered action: ${actionId}`);
                   }}
                   className="sk-embedded-renderer"
@@ -579,6 +750,7 @@ export function App() {
 
             return (
               <>
+                <SettingsPageHeader title="Host UI" />
                 <SettingsIsland title="Provider wiring">
                   <ToggleRow
                     label="Use host app dropdowns & toasts"
@@ -615,17 +787,43 @@ export function App() {
 
           return (
             <>
-              <SettingsIsland>
+              <SettingsPageHeader
+                title="Settings"
+                avatar={<UserAvatar src={photo} name={name} email={email} size="sm" />}
+                actions={
+                  <Button
+                    onClick={() => setSimulatedLoading((prev) => !prev)}
+                  >
+                    {simulatedLoading ? 'Stop loading' : 'Loading state'}
+                  </Button>
+                }
+              />
+
+              <SettingsIsland
+                skeletonId="demo-profile"
+                loading={simulatedLoading}
+                loadingLabel="Loading profile"
+              >
                 <ProfileRow
                   name={name}
                   subtitle={email}
+                  src={photo}
+                  badge="Admin"
+                  status="online"
+                  statusLabel="Active"
+                  onEditPhoto={() => setPhotoDialogOpen(true)}
                   actionLabel="Sign out"
                   actionVariant="danger"
                   onAction={() => setSignOutOpen(true)}
                 />
               </SettingsIsland>
 
-              <SettingsIsland title="Setup">
+              <SettingsIsland
+                title="Setup"
+                skeletonId="demo-setup"
+                loading={simulatedLoading}
+                loadingLabel="Loading setup"
+              >
                 <ActionRow
                   label="Google Antigravity"
                   icon={<GoogleAntigravity width={16} height={16} />}
@@ -659,30 +857,43 @@ export function App() {
                   }}
                 />
                 <ActionRow
-                  label="Gemini API Key"
+                  label="Gemini API key"
                   icon={<Gemini width={16} height={16} />}
-                  status={hasApiKey ? 'connected' : 'idle'}
-                  statusLabel={hasApiKey ? 'Saved' : 'Not set'}
+                  status="connected"
+                  statusLabel="Saved"
                   description="Powers voice and fallback tasks"
                   actionLabel="Manage"
-                  onAction={() => {
-                    setDraftApiKey('');
-                    setApiKeyOpen(true);
-                  }}
+                  onAction={() => notify.success('API key dialog opened')}
                 />
               </SettingsIsland>
 
               <SettingsIsland
                 title="Devices"
+                info="Connected Macs and cloud sandboxes."
+                skeletonId="demo-devices"
+                loading={simulatedLoading}
+                loadingLabel="Loading devices"
                 action={
-                  <SectionAction onClick={() => setAddDeviceOpen(true)}>
-                    + Add device
+                  <SectionAction onClick={handleSimulateReload}>
+                    Reload
                   </SectionAction>
+                }
+                sample={
+                  <>
+                    {INITIAL_DEVICES.map((device) => (
+                      <ActionRow
+                        key={device.id}
+                        label={device.name}
+                        icon={<Laptop size={16} strokeWidth={1.75} />}
+                        description={[device.platform, device.output, device.lastSeen].join(' · ')}
+                      />
+                    ))}
+                    <AddRow label="Add a device" onClick={() => {}} />
+                  </>
                 }
                 empty={
                   <EmptyState
                     title="No devices signed in"
-                    description="Add a Mac or cloud machine to run local tasks."
                     action={
                       <Button variant="primary" onClick={() => setAddDeviceOpen(true)}>
                         Add device
@@ -726,51 +937,27 @@ export function App() {
                     ]}
                   />
                 ))}
+                {devices.length > 0 ? (
+                  <AddRow
+                    label="Add a device"
+                    onClick={() => setAddDeviceOpen(true)}
+                  />
+                ) : null}
               </SettingsIsland>
 
-              <SettingsIsland title="Voice">
-                <SelectRow
-                  label="Model"
-                  value={model}
-                  options={[
-                    { value: 'flash', label: 'Gemini Flash' },
-                    { value: 'pro', label: 'Gemini Pro' },
-                  ]}
-                  onChange={setModel}
+              <SettingsIsland
+                title="Account"
+                footer="Edit handle to trigger the bottom-right pending-changes Save/Discard bar."
+              >
+                <PhotoRow
+                  src={photo}
+                  name={name}
+                  email={email}
+                  onSave={async (dataUrl) => {
+                    setPhoto(dataUrl);
+                    notify.success(dataUrl ? 'Photo updated' : 'Photo removed');
+                  }}
                 />
-                <SelectRow
-                  label="Voice"
-                  value={voice}
-                  options={[
-                    { value: 'aoede', label: 'Aoede' },
-                    { value: 'kore', label: 'Kore' },
-                    { value: 'puck', label: 'Puck' },
-                  ]}
-                  onChange={setVoice}
-                />
-                <SelectRow
-                  label="Thinking depth"
-                  value={thinking}
-                  options={[
-                    { value: 'low', label: 'Low' },
-                    { value: 'medium', label: 'Medium' },
-                    { value: 'high', label: 'High' },
-                  ]}
-                  onChange={setThinking}
-                />
-                <SelectRow
-                  label="Silence timeout"
-                  value={silenceTimeout}
-                  options={[
-                    { value: '15000', label: '15 seconds' },
-                    { value: '45000', label: '45 seconds' },
-                    { value: '120000', label: '2 minutes' },
-                  ]}
-                  onChange={setSilenceTimeout}
-                />
-              </SettingsIsland>
-
-              <SettingsIsland title="Account">
                 <ValueRow
                   label="Name"
                   value={name}
@@ -787,6 +974,21 @@ export function App() {
                       description: `Check ${email} to change your address.`,
                     })
                   }
+                />
+                <InputRow
+                  label="Handle"
+                  value={draftHandle}
+                  onChange={setDraftHandle}
+                  placeholder="your-handle"
+                />
+                <SelectRow
+                  label="Model"
+                  value={model}
+                  options={[
+                    { value: 'flash', label: 'Gemini Flash' },
+                    { value: 'pro', label: 'Gemini Pro' },
+                  ]}
+                  onChange={setModel}
                 />
                 <ToggleRow
                   label="Weekly digest"
@@ -805,6 +1007,18 @@ export function App() {
           );
         }}
       </SettingsPage>
+
+      <PhotoEditorDialog
+        open={photoDialogOpen}
+        onOpenChange={setPhotoDialogOpen}
+        src={photo}
+        name={name}
+        email={email}
+        onSave={async (dataUrl) => {
+          setPhoto(dataUrl);
+          notify.success(dataUrl ? 'Photo updated' : 'Photo removed');
+        }}
+      />
 
       <SettingsDialog
         open={editNameOpen}
@@ -873,48 +1087,6 @@ export function App() {
       </SettingsDialog>
 
       <SettingsDialog
-        open={apiKeyOpen}
-        onOpenChange={setApiKeyOpen}
-        title="Gemini API Key"
-        description="Paste a key from Google AI Studio. Stored encrypted at rest."
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setHasApiKey(true);
-            setApiKeyOpen(false);
-            notify.success('API key saved');
-          }}
-        >
-          <TextInput
-            type="password"
-            value={draftApiKey}
-            onChange={(e) => setDraftApiKey(e.target.value)}
-            placeholder="AIza..."
-            autoFocus
-          />
-          <div className="sk-dialog-actions">
-            {hasApiKey ? (
-              <Button
-                variant="danger"
-                onClick={() => {
-                  setHasApiKey(false);
-                  setApiKeyOpen(false);
-                  notify.success('API key removed');
-                }}
-              >
-                Remove
-              </Button>
-            ) : null}
-            <Button onClick={() => setApiKeyOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="primary">
-              Save
-            </Button>
-          </div>
-        </form>
-      </SettingsDialog>
-
-      <SettingsDialog
         open={addDeviceOpen}
         onOpenChange={setAddDeviceOpen}
         title="Add device"
@@ -950,6 +1122,6 @@ export function App() {
       />
 
       <SettingsToaster />
-    </>
+    </SettingsKitProvider>
   );
 }

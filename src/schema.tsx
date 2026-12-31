@@ -1,5 +1,12 @@
 import type { ReactNode } from 'react';
-import { EmptyState, SettingsIsland, SettingsPage, type SettingsTabItem } from './layout.js';
+import { PhotoRow } from './avatar.js';
+import {
+  EmptyState,
+  SettingsIsland,
+  SettingsPage,
+  type EmptyStateVariant,
+  type SettingsTabItem,
+} from './layout.js';
 import {
   SectionAction,
   type ButtonVariant,
@@ -8,13 +15,16 @@ import {
 } from './primitives.js';
 import {
   ActionRow,
+  AddRow,
   InputRow,
   LinkRow,
+  MeterRow,
   ProfileRow,
   SelectRow,
   ThemeRow,
   ToggleRow,
   ValueRow,
+  type MeterTone,
 } from './rows.js';
 import type { ThemeMode } from './theme.js';
 
@@ -106,9 +116,39 @@ export type SettingsRowSchema =
       subtitle?: string;
       avatarUrl?: string;
       initials?: string;
+      size?: 'default' | 'compact';
       actionLabel?: string;
       actionVariant?: ButtonVariant;
       actionId?: string;
+    }
+  | {
+      kind: 'photo';
+      id: string;
+      label?: string;
+      name?: string;
+      email?: string;
+      src?: string | null;
+      actionLabel?: string;
+      actionId?: string;
+      disabled?: boolean;
+    }
+  | {
+      kind: 'add';
+      id: string;
+      label: string;
+      icon?: string;
+      actionId?: string;
+      disabled?: boolean;
+    }
+  | {
+      kind: 'meter';
+      id: string;
+      label: string;
+      value: number;
+      max?: number;
+      amount?: string;
+      hint?: string;
+      tone?: MeterTone;
     }
   | {
       kind: 'link';
@@ -125,13 +165,19 @@ export type SettingsRowSchema =
 export interface SettingsIslandSchema {
   id: string;
   title?: string;
+  info?: string;
+  description?: string;
   footer?: string;
+  loading?: boolean;
+  loadingLabel?: string;
+  skeletonId?: string;
   action?: {
     id: string;
     label: string;
   };
   emptyTitle?: string;
   emptyDescription?: string;
+  emptyVariant?: EmptyStateVariant;
   rows: SettingsRowSchema[];
 }
 
@@ -301,11 +347,49 @@ export function SettingsRenderer({
             subtitle={row.subtitle}
             avatarUrl={row.avatarUrl}
             initials={row.initials}
+            size={row.size}
             actionLabel={row.actionLabel}
             actionVariant={row.actionVariant}
             onAction={
               onAction ? () => onAction(row.actionId ?? row.id, row.id) : undefined
             }
+          />
+        );
+      case 'photo':
+        return (
+          <PhotoRow
+            key={row.id}
+            label={row.label}
+            name={row.name}
+            email={row.email}
+            src={row.src}
+            actionLabel={row.actionLabel}
+            disabled={row.disabled}
+            onEdit={
+              onAction ? () => onAction(row.actionId ?? row.id, row.id) : undefined
+            }
+          />
+        );
+      case 'add':
+        return (
+          <AddRow
+            key={row.id}
+            label={row.label}
+            icon={resolveIcon(row.icon)}
+            disabled={row.disabled}
+            onClick={() => onAction?.(row.actionId ?? row.id, row.id)}
+          />
+        );
+      case 'meter':
+        return (
+          <MeterRow
+            key={row.id}
+            label={row.label}
+            value={row.value}
+            max={row.max}
+            amount={row.amount}
+            hint={row.hint}
+            tone={row.tone}
           />
         );
       case 'link':
@@ -332,8 +416,14 @@ export function SettingsRenderer({
     islands.map((island) => (
       <SettingsIsland
         key={island.id}
+        id={island.id}
         title={island.title}
+        info={island.info}
+        description={island.description}
         footer={island.footer}
+        loading={island.loading}
+        loadingLabel={island.loadingLabel}
+        skeletonId={island.skeletonId}
         action={
           island.action && onAction ? (
             <SectionAction onClick={() => onAction(island.action!.id, island.id)}>
@@ -344,6 +434,7 @@ export function SettingsRenderer({
         empty={
           island.emptyTitle ? (
             <EmptyState
+              variant={island.emptyVariant}
               title={island.emptyTitle}
               description={island.emptyDescription}
             />

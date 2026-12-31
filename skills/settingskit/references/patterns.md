@@ -1,28 +1,32 @@
 # SettingsKit Implementation Patterns
 
-## Pattern 1: Tabbed Settings Page (Component API)
+## Pattern 1: Complete Tabbed Settings Page (Profile, PhotoRow, AddRow, MeterRow, Skeleton, EmptyState)
 
 ```tsx
 import { useState } from 'react';
-import { GitHubDark } from '@ridemountainpig/svgl-react';
+import { Copy, Laptop, Pencil, Trash2 } from 'lucide-react';
 import '@handlemotion/settingskit/styles.css';
 import {
   ActionRow,
+  AddRow,
   Button,
   ConfirmDialog,
   EmptyState,
-  LinkRow,
+  MeterRow,
+  PhotoRow,
   ProfileRow,
-  SectionAction,
-  SelectRow,
   SettingsDialog,
   SettingsIsland,
   SettingsPage,
+  SettingsPageHeader,
+  SettingsSkeleton,
   SettingsToaster,
   TextInput,
   ThemeRow,
   ToggleRow,
+  UserAvatar,
   ValueRow,
+  usePendingChanges,
   useSettingsNotify,
   useTheme,
 } from '@handlemotion/settingskit';
@@ -30,11 +34,14 @@ import {
 export function AppSettings() {
   const toast = useSettingsNotify();
   const [theme, setTheme] = useTheme();
-  const [name, setName] = useState('Alex Rivera');
+  const [name, setName] = useState('Mina Chen');
+  const [photo, setPhoto] = useState<string | null>(null);
   const [draftName, setDraftName] = useState(name);
   const [nameDialogOpen, setNameDialogOpen] = useState(false);
-  const [model, setModel] = useState('pro');
-  const [digests, setDigests] = useState(true);
+  const [loadingDevices, setLoadingDevices] = useState(false);
+  const [devices, setDevices] = useState([
+    { id: '1', name: 'Studio MacBook Pro', meta: 'macOS · Active now', online: true },
+  ]);
   const [signOutOpen, setSignOutOpen] = useState(false);
 
   return (
@@ -43,41 +50,90 @@ export function AppSettings() {
         defaultTab="general"
         tabs={[
           { id: 'general', label: 'General' },
-          { id: 'connections', label: 'Connections' },
+          { id: 'billing', label: 'Billing' },
         ]}
       >
         {(tab) =>
           tab === 'general' ? (
             <>
+              <SettingsPageHeader
+                title="Account"
+                avatar={<UserAvatar src={photo} name={name} size="sm" />}
+              />
+
               <SettingsIsland>
                 <ProfileRow
                   name={name}
-                  subtitle="alex@example.com"
+                  subtitle="mina@handlemotion.dev"
+                  src={photo}
                   actionLabel="Sign out"
                   actionVariant="danger"
                   onAction={() => setSignOutOpen(true)}
                 />
               </SettingsIsland>
 
-              <SettingsIsland title="Preferences">
-                <SelectRow
-                  label="Model"
-                  value={model}
-                  options={[
-                    { value: 'fast', label: 'Fast' },
-                    { value: 'pro', label: 'Pro' },
-                  ]}
-                  onChange={setModel}
-                />
-                <ToggleRow
-                  label="Daily summary"
-                  description="Send a morning recap of completed tasks"
-                  checked={digests}
-                  onChange={setDigests}
-                />
+              <SettingsIsland
+                title="Devices"
+                info="Connected Macs and cloud sandboxes."
+                skeletonId="settings-devices"
+                loading={loadingDevices}
+                loadingLabel="Loading devices"
+                sample={
+                  <ActionRow
+                    label="Studio MacBook Pro"
+                    icon={<Laptop size={16} />}
+                    description="macOS · Active now"
+                  />
+                }
+                empty={
+                  <EmptyState
+                    title="No devices signed in"
+                    action={
+                      <Button variant="primary" onClick={() => setLoadingDevices(false)}>
+                        Add device
+                      </Button>
+                    }
+                  />
+                }
+              >
+                {devices.map((device) => (
+                  <ActionRow
+                    key={device.id}
+                    label={device.name}
+                    icon={<Laptop size={16} />}
+                    status={device.online ? 'online' : 'idle'}
+                    description={device.meta}
+                    menuItems={[
+                      { label: 'Rename', icon: <Pencil size={14} />, onSelect: () => {} },
+                      { label: 'Copy ID', icon: <Copy size={14} />, onSelect: () => {} },
+                      { type: 'separator' },
+                      {
+                        label: 'Remove device',
+                        icon: <Trash2 size={14} />,
+                        tone: 'danger',
+                        onSelect: () => setDevices((prev) => prev.filter((d) => d.id !== device.id)),
+                      },
+                    ]}
+                  />
+                ))}
+                {devices.length > 0 ? (
+                  <AddRow
+                    label="Add a device"
+                    onClick={() => toast.success('Open add device flow')}
+                  />
+                ) : null}
               </SettingsIsland>
 
               <SettingsIsland title="Account">
+                <PhotoRow
+                  src={photo}
+                  name={name}
+                  email="mina@handlemotion.dev"
+                  onSave={async (dataUrl) => {
+                    setPhoto(dataUrl);
+                    toast.success(dataUrl ? 'Photo updated' : 'Photo removed');
+                  }}
+                />
                 <ValueRow
                   label="Name"
                   value={name}
@@ -87,36 +143,18 @@ export function AppSettings() {
                   }}
                 />
                 <ThemeRow value={theme} onChange={setTheme} />
-                <LinkRow
-                  label="Documentation"
-                  href="https://example.com/docs"
-                  external
-                />
               </SettingsIsland>
             </>
           ) : (
-            <SettingsIsland
-              title="Integrations"
-              action={<SectionAction onClick={() => toast.success('Add flow opened')}>+ Add</SectionAction>}
-              empty={<EmptyState title="No integrations connected" />}
-            >
-              {/* Prefer @ridemountainpig/svgl-react for known providers, or faviconUrl for automatic favicons */}
-              <ActionRow
-                label="GitHub"
-                icon={<GitHubDark width={16} height={16} />}
-                status="connected"
-                description="Connected · 4 repositories"
-                actionLabel="Disconnect"
-                actionVariant="danger"
-                onAction={() => toast.success('GitHub disconnected')}
-              />
-              <ActionRow
-                label="Acme"
-                faviconUrl="https://acme.example.com"
-                status="idle"
-                description="Not connected"
-                actionLabel="Connect"
-                onAction={() => toast.success('Acme connected')}
+            <SettingsIsland title="Usage">
+              <MeterRow label="Storage" value={72} max={100} amount="7.2 of 10 GB" />
+              <MeterRow
+                label="Monthly runs"
+                hint="resets May 1"
+                value={890}
+                max={1000}
+                amount="890 of 1,000"
+                tone="warn"
               />
             </SettingsIsland>
           )
@@ -127,7 +165,7 @@ export function AppSettings() {
         open={nameDialogOpen}
         onOpenChange={setNameDialogOpen}
         title="Edit name"
-        description="Shown across your workspace and shared links."
+        description="Shown on your profile and shared workspaces."
       >
         <form
           onSubmit={(e) => {
@@ -137,12 +175,7 @@ export function AppSettings() {
             toast.success('Name updated');
           }}
         >
-          <TextInput
-            value={draftName}
-            onChange={(e) => setDraftName(e.target.value)}
-            placeholder="Your name"
-            autoFocus
-          />
+          <TextInput value={draftName} onChange={(e) => setDraftName(e.target.value)} autoFocus />
           <div className="sk-dialog-actions">
             <Button onClick={() => setNameDialogOpen(false)}>Cancel</Button>
             <Button type="submit" variant="primary">Save</Button>
@@ -169,111 +202,86 @@ export function AppSettings() {
 }
 ```
 
-## Pattern 2: Declarative Schema / JSON API (`<SettingsRenderer />`)
+## Pattern 2: Data-Driven Dynamic Skeleton (`SettingsSkeleton` + `skullet`)
 
-Use when generating settings directly from JSON or config:
+Use when an async query returns `undefined`/`null` while loading. `SettingsSkeleton` measures the `sample` DOM automatically and draws matching bones after the 150ms hold:
 
 ```tsx
-import { useState } from 'react';
-import {
-  SettingsRenderer,
-  useSettingsNotify,
-  useTheme,
-  type SettingsSchema,
-  type SettingsValueMap,
-} from '@handlemotion/settingskit';
+interface BillingSummary {
+  usedGb: number;
+  limitGb: number;
+}
 
-const schema: SettingsSchema = {
-  islands: [
-    {
-      id: 'notifications',
-      title: 'Notifications',
-      rows: [
-        {
-          kind: 'toggle',
-          id: 'push',
-          label: 'Push notifications',
-          description: 'Alert when background runs finish',
-        },
-        {
-          kind: 'select',
-          id: 'digest',
-          label: 'Email digest',
-          options: [
-            { value: 'off', label: 'Off' },
-            { value: 'daily', label: 'Daily' },
-            { value: 'weekly', label: 'Weekly' },
-          ],
-        },
-        { kind: 'theme', id: 'theme' },
-      ],
-    },
-  ],
-};
+const SAMPLE_BILLING: BillingSummary = { usedGb: 4.2, limitGb: 10 };
 
-export function SchemaSettings() {
-  const toast = useSettingsNotify();
-  const [theme, setTheme] = useTheme();
-  const [values, setValues] = useState<SettingsValueMap>({
-    push: true,
-    digest: 'daily',
-    theme,
-  });
-
+export function BillingUsage({ data }: { data: BillingSummary | undefined }) {
   return (
-    <SettingsRenderer
-      schema={schema}
-      values={{ ...values, theme }}
-      onChange={(id, next) => {
-        if (id === 'theme' && (next === 'system' || next === 'dark' || next === 'light')) {
-          setTheme(next);
-          return;
-        }
-        setValues((prev) => ({ ...prev, [id]: next }));
-      }}
-      onAction={(actionId) => toast.success(`Triggered ${actionId}`)}
-    />
+    <SettingsSkeleton
+      id="settings-billing-usage"
+      data={data}
+      sample={SAMPLE_BILLING}
+      label="Loading usage"
+    >
+      {(summary) => (
+        <SettingsIsland title="Usage">
+          <MeterRow
+            label="Storage"
+            value={summary.usedGb}
+            max={summary.limitGb}
+            amount={`${summary.usedGb} of ${summary.limitGb} GB`}
+          />
+        </SettingsIsland>
+      )}
+    </SettingsSkeleton>
   );
 }
 ```
 
-## Pattern 3: Collection Island with RowMenu (3+ Actions, Icons Required)
+## Pattern 3: Dirty-State Save Bar (`usePendingChanges`)
 
-Every item in a 3-dot overflow menu (`RowMenu`) should include a `14px` outlined/line icon:
+Routes straight to `toast.prompt` when the host wires it in `<SettingsKitProvider>`, or opens a persistent bottom-right SettingsKit toast via `sonner`:
 
 ```tsx
-import { Copy, Pencil, Trash2 } from 'lucide-react';
+export function WorkspaceForm({ initialName }: { initialName: string }) {
+  const toast = useSettingsNotify();
+  const [saved, setSaved] = useState(initialName);
+  const [draft, setDraft] = useState(initialName);
+  const [saving, setSaving] = useState(false);
 
-<SettingsIsland
-  title="Devices"
-  action={<SectionAction onClick={openAddDevice}>+ Add device</SectionAction>}
->
-  {devices.map((device) => (
-    <ActionRow
-      key={device.id}
-      label={device.name}
-      description={`${device.platform} · ${device.lastSeen}`}
-      status={device.online ? 'online' : 'idle'}
-      statusLabel={device.online ? 'Online' : 'Offline'}
-      menuItems={[
-        { label: 'Edit', icon: <Pencil size={14} />, onSelect: () => editDevice(device) },
-        { label: 'Copy device ID', icon: <Copy size={14} />, onSelect: () => copyId(device.id) },
-        { type: 'separator' },
-        {
-          label: 'Remove device',
-          icon: <Trash2 size={14} />,
-          tone: 'danger',
-          onSelect: () => removeDevice(device),
-        },
-      ]}
-    />
-  ))}
+  usePendingChanges({
+    dirty: draft !== saved,
+    message: 'You have unsaved changes',
+    saving,
+    onDiscard: () => setDraft(saved),
+    onSave: async () => {
+      setSaving(true);
+      try {
+        await saveWorkspaceName(draft);
+        setSaved(draft);
+        toast.success('Workspace updated');
+      } finally {
+        setSaving(false);
+      }
+    },
+  });
+
+  return <SettingsIsland title="Workspace">...</SettingsIsland>;
+}
+```
+
+## Pattern 4: Restricted Empty State
+
+```tsx
+<SettingsIsland title="Billing">
+  <EmptyState
+    variant="restricted"
+    title="Only workspace admins can manage billing"
+    description="Ask an admin to update your plan or payment method."
+  />
 </SettingsIsland>
 ```
 
-## Pattern 4: Wire a Host App's Own Dropdowns & Toasts (`<SettingsKitProvider>`)
-
-Override any subset of controls and route toasts to your app's own notification system. Anything omitted falls back to SettingsKit's built-in UI:
+## Pattern 5: Host App Wiring (`<SettingsKitProvider>`)
 
 ```tsx
 import {
@@ -283,26 +291,43 @@ import {
 } from '@handlemotion/settingskit';
 import { AppDropdownMenu, AppSelect, appToast } from '@/components/ui';
 
-function HostMenu({ ariaLabel, items, disabled }: RowMenuProps) {
-  return <AppDropdownMenu ariaLabel={ariaLabel} items={items} disabled={disabled} />;
-}
-
-function HostSelect<T extends string>(props: InlineSelectProps<T>) {
-  return <AppSelect {...props} />;
-}
-
-export function WiredSettings() {
+export function WiredSettings({ children }: { children: React.ReactNode }) {
   return (
     <SettingsKitProvider
-      components={{ Menu: HostMenu, Select: HostSelect }}
+      components={{
+        Select: (props: InlineSelectProps<string>) => <AppSelect {...props} />,
+        Menu: (props: RowMenuProps) => <AppDropdownMenu {...props} />,
+      }}
       toast={{
         success: (title, opts) => appToast.success(title, opts),
         error: (title, opts) => appToast.error(title, opts),
+        prompt: (title, opts) => appToast.prompt(title, opts),
         dismiss: (id) => appToast.dismiss(id),
       }}
+      skullet={{ reveal: { hold: 150 } }}
     >
-      <AppSettings />
+      {children}
     </SettingsKitProvider>
   );
 }
+```
+
+## Pattern 6: Declarative Schema API (`<SettingsRenderer />`)
+
+Supports `toggle`, `select`, `theme`, `value`, `input`, `action`, `profile`, `photo`, `add`, `meter`, and `link`:
+
+```tsx
+const schema: SettingsSchema = {
+  islands: [
+    {
+      id: 'usage',
+      title: 'Usage',
+      info: 'Resets on the first of each month.',
+      rows: [
+        { kind: 'meter', id: 'storage', label: 'Storage', value: 64, max: 100, amount: '6.4 of 10 GB' },
+        { kind: 'add', id: 'upgrade', label: 'Add extra storage', actionId: 'upgrade-storage' },
+      ],
+    },
+  ],
+};
 ```
